@@ -1,0 +1,47 @@
+{
+  "ATLAS_800": {
+    "mma_ops_per_s": {
+      "torch.float32": 99500000000000.0,
+      "torch.bfloat16": 353900000000000.0,
+      "torch.float16": 376000000000000.0,
+      "torch.int8": 752000000000000.0
+    },
+    "hbm_bytes_per_s": 1759218604441.6
+  },
+  "ATLAS_950": {
+    "mma_ops_per_s": {
+      "torch.float32": 216000000000000.0,
+      "torch.bfloat16": 432000000000000.0,
+      "torch.float16": 432000000000000.0,
+      "torch.float8_e5m2": 865000000000000.0,
+      "hif8": 865000000000000.0,
+      "torch.int8": 865000000000000.0,
+      "torch.int4": 1730000000000000.0,
+      "torch.float8_e4m3fn": 865000000000000.0
+    },
+    "hbm_bytes_per_s": 4398046511104.0
+  },
+  "NVIDIA_H20_": {
+    "mma_ops_per_s": {
+      "torch.float32": 74000000000000.0,
+      "torch.bfloat16": 148000000000000.0,
+      "torch.float16": 148000000000000.0,
+      "torch.int8": 296000000000000.0,
+      "torch.float8_e5m2": 296000000000000.0,
+      "torch.int4": 296000000000000.0,
+      "torch.float8_e4m3fn": 296000000000000.0
+    },
+    "hbm_bytes_per_s": 4000000000000.0
+  },
+  "NVIDIA_H200_": {
+    "mma_ops_per_s": {
+      "torch.float32": 495000000000000.0,
+      "torch.bfloat16": 989500000000000.0,
+      "torch.float16": 989500000000000.0,
+      "torch.int8": 1979000000000000.0,
+      "torch.float8_e5m2": 1979000000000000.0,
+      "torch.float8_e4m3fn": 1979000000000000.0
+    },
+    "hbm_bytes_per_s": 4800000000000.0
+  }
+}

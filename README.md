@@ -1,5 +1,7 @@
 # Qwen_Simulation
 
+> [最新 Decode 仿真](Qwen4-35b-a3b-Simulation/decode.md) 已按部署并发重新采样，含 H20 两种 KV 配置。旧表仅供基线对照。
+
 > 现网配置请先看 [A3 与 950 部署校准](Qwen4-35b-a3b-Simulation/部署校准.md)。128K 纯 D 的 950 实测峰值为 17，A3 双副本估计上限为 18。下方保留原仿真基线。
 
 这里记录 Qwen 模型的推理性能仿真。当前收录 **Qwen4-35B-A3B**，覆盖 H20、H200、A3 单 die、A3 双 die 和 A5 950DT。结果来自 TensorCast 解析模型和请求队列回放。没有在目标硬件上实际发压。
@@ -14,7 +16,7 @@
 | 用 Excel 比较 50 个固定批次入选点和下一档 | [results.csv](Qwen4-35b-a3b-Simulation/results.csv) |
 | 查某一层执行了哪些算子，按什么顺序执行 | [逐层调用索引](Qwen4-35b-a3b-Simulation/operators/README.md) |
 
-每种硬件和负载只展示一个达标且吞吐最高的固定批次。报告先列四层循环耗时和 Top 15，再展开各层。ZIP 内按分块保存完整调用，按 call_index 阅读。CSV 的 region 0–39 对应报告第 1–40 层。
+逐层报告按部署和负载保留达标边界点。报告先列四层循环耗时和 Top 15，再展开各层。ZIP 内按分块保存完整调用，按 call_index 阅读。CSV 的 region 0–39 对应报告第 1–40 层。
 
 ## 场景编号
 

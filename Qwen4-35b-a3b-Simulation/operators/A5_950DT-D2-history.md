@@ -2,52 +2,52 @@
 # A5_950DT-D2 分层耗时
 
 
-MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
+MTP3 · TP1 · 每副本 BS 17 · 展示中间步 · 平均 TPOT 7.449 ms
 
 
 [索引](README.md) · [逐次调用与完整 shape](A5_950DT-D2.zip) · [部署校准](../部署校准.md)
 
 
-原仿真边界点。A3 双 die 和 950 的部署配置另见校准表，不能将本页算子耗时直接用于校准后的 BS。
+[最新部署仿真](../decode.md)。表中为中间步，时延来自三点回放。NVFP4 页按流量近似，附件 shape 与 dtype 来自底层 BF16 图。
 
 
 ## 循环与各层耗时（ms）
 
 |循环|层号|GDN ①|GDN ②|GDN ③|QSA ④|合计|
 |---|---|---:|---:|---:|---:|---:|
-|1|1–4|0.3925|0.4466|0.3925|0.5113|1.7429|
-|2|5–8|0.3925|0.3925|0.3925|0.5113|1.6889|
-|3|9–12|0.3925|0.3925|0.3925|0.5113|1.6889|
-|4|13–16|0.3925|0.3925|0.3925|0.5113|1.6889|
-|5|17–20|0.3925|0.3925|0.3925|0.5113|1.6889|
-|6|21–24|0.3925|0.3925|0.3925|0.5113|1.6889|
-|7|25–28|0.3925|0.3925|0.3925|0.5113|1.6889|
-|8|29–32|0.3925|0.3925|0.3925|0.5113|1.6889|
-|9|33–36|0.3925|0.3925|0.3925|0.5113|1.6889|
-|10|37–40|0.3925|0.3925|0.3925|0.5113|1.6889|
+|1|1–4|0.3843|0.4343|0.3843|0.4593|1.6622|
+|2|5–8|0.3843|0.3843|0.3843|0.4593|1.6123|
+|3|9–12|0.3843|0.3843|0.3843|0.4593|1.6123|
+|4|13–16|0.3843|0.3843|0.3843|0.4593|1.6123|
+|5|17–20|0.3843|0.3843|0.3843|0.4593|1.6123|
+|6|21–24|0.3843|0.3843|0.3843|0.4593|1.6123|
+|7|25–28|0.3843|0.3843|0.3843|0.4593|1.6123|
+|8|29–32|0.3843|0.3843|0.3843|0.4593|1.6123|
+|9|33–36|0.3843|0.3843|0.3843|0.4593|1.6123|
+|10|37–40|0.3843|0.3843|0.3843|0.4593|1.6123|
 
-未标层事件（含输入输出） 1.3430 ms，附加层 2.8420 ms。
+未标层事件（含输入输出） 1.3272 ms，附加层 2.6703 ms。
 
 
 ## 全程 Top 15
 
 |算子|次数|合计 ms|占比|MFU|MBU|
 |---|---:|---:|---:|---:|---:|
-| tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default | 40 | 3.454367 | 16.3497% | 2.1561% | 75.3682% |
-| tensor_cast.grouped_matmul_mxfp4.default | 40 | 1.859384 | 8.8006% | 2.0028% | 71.3950% |
-| tensor_cast.linear_attn_chunk_gated_delta_rule.default | 30 | 1.610276 | 7.6215% | 6.3671% | 12.9307% |
-| tensor_cast.qsa_sparse_attention.default | 13 | 1.042854 | 4.9359% | 83.9544% | 29.0896% |
-| tensor_cast.grouped_matmul_swiglu.default | 3 | 0.93388 | 4.4201% | 2.3953% | 78.7150% |
-| aten.mm.default | 3 | 0.892494 | 4.2242% | 18.9939% | 78.6555% |
-| tensor_cast.qsa_indexer.default | 10 | 0.805376 | 3.8119% | 4.6421% | 75.0334% |
-| aten.mm.default | 90 | 0.598779 | 2.8341% | 14.0095% | 19.8776% |
-| aten.mm.default | 90 | 0.598779 | 2.8341% | 14.0095% | 19.8776% |
-| aten.mm.default | 92 | 0.527689 | 2.4976% | 8.1251% | 10.2619% |
-| aten.mm.default | 34 | 0.513248 | 2.4292% | 49.3957% | 53.5021% |
-| tensor_cast.grouped_matmul.default | 3 | 0.476116 | 2.2535% | 2.3492% | 77.4796% |
-| aten.mm.default | 86 | 0.470066 | 2.2248% | 0.2664% | 6.8187% |
-| aten.mm.default | 46 | 0.464768 | 2.1998% | 36.9002% | 40.4103% |
-| tensor_cast.grouped_rmsnorm.default | 90 | 0.421818 | 1.9965% | — | 45.8620% |
+| tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default | 40 | 3.450904 | 17.1087% | 1.5288% | 75.3635% |
+| tensor_cast.grouped_matmul_mxfp4.default | 40 | 1.848261 | 9.1632% | 1.4272% | 71.3432% |
+| tensor_cast.linear_attn_chunk_gated_delta_rule.default | 30 | 1.602407 | 7.9443% | 6.3983% | 12.6014% |
+| tensor_cast.grouped_matmul_swiglu.default | 3 | 0.932902 | 4.6251% | 1.6985% | 78.7137% |
+| aten.mm.default | 3 | 0.889506 | 4.4099% | 13.4992% | 78.6509% |
+| tensor_cast.qsa_sparse_attention.default | 13 | 0.757647 | 3.7562% | 81.8536% | 28.3617% |
+| aten.mm.default | 90 | 0.586677 | 2.9086% | 10.1281% | 18.6375% |
+| aten.mm.default | 90 | 0.586677 | 2.9086% | 10.1281% | 18.6375% |
+| tensor_cast.qsa_indexer.default | 10 | 0.585058 | 2.9006% | 4.5264% | 73.1631% |
+| aten.mm.default | 92 | 0.52394 | 2.5976% | 5.7964% | 9.7629% |
+| aten.mm.default | 34 | 0.507707 | 2.5171% | 35.3705% | 53.2129% |
+| tensor_cast.grouped_matmul.default | 3 | 0.475139 | 2.3556% | 1.6674% | 77.4744% |
+| aten.mm.default | 46 | 0.46027 | 2.2819% | 26.3931% | 40.0234% |
+| aten.mm.default | 86 | 0.458847 | 2.2748% | 0.1933% | 5.0295% |
+| tensor_cast.grouped_rmsnorm.default | 90 | 0.35141 | 1.7422% | — | 39.0222% |
 
 ## 各层调用
 
@@ -59,33 +59,33 @@ MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
 
 |算子|次数|合计 µs|MFU %|MBU %|
 |---|---:|---:|---:|---:|
-|aten.embedding.default|4|8.895|—|8.05|
+|aten.embedding.default|4|8.634|—|5.87|
 |aten.unsqueeze.default|2|0.000|—|—|
 |aten.expand.default|3|0.000|—|—|
 |aten.slice.Tensor|10|0.000|—|—|
 |aten.arange.start|1|2.000|—|0.01|
 |aten.detach.default|2|0.000|—|—|
-|aten.add.Tensor|2|4.001|—|0.02|
+|aten.add.Tensor|2|4.001|—|0.01|
 |aten.select.int|19|0.000|—|—|
 |aten.view.default|17|0.000|—|—|
-|aten.index_select.default|6|12.406|—|2.62|
-|aten.repeat.default|1|2.559|—|17.47|
-|tensor_cast.grouped_rmsnorm.default|1|4.687|—|45.86|
+|aten.index_select.default|6|12.288|—|1.87|
+|aten.repeat.default|1|2.396|—|13.22|
+|tensor_cast.grouped_rmsnorm.default|1|3.905|—|39.02|
 |aten.t.default|6|0.000|—|—|
-|aten.mm.default|6|1213.546|32.75|78.02|
+|aten.mm.default|6|1206.303|23.34|78.01|
 |aten._unsafe_view.default|2|0.000|—|—|
-|aten.div.Tensor|1|2.028|—|1.10|
-|aten.silu.default|1|2.028|—|1.10|
-|tensor_cast.hc_gated_stream_mean.default|1|3.006|—|26.77|
-|aten._to_copy.default|7|14.023|—|0.13|
-|aten.argmax.default|5|33.714|—|56.27|
-|aten.cat.default|3|6.028|—|0.38|
+|aten.div.Tensor|1|2.020|—|0.78|
+|aten.silu.default|1|2.020|—|0.78|
+|tensor_cast.hc_gated_stream_mean.default|1|2.712|—|21.01|
+|aten._to_copy.default|7|14.016|—|0.09|
+|aten.argmax.default|5|26.798|—|50.15|
+|aten.cat.default|3|6.020|—|0.27|
 |aten.empty.memory_format|1|2.000|—|0.01|
-|aten.copy_.default|8|16.014|—|0.07|
-|aten.mul.Tensor|3|6.053|—|0.70|
-|aten.cos.default|1|2.021|—|0.83|
-|aten.sin.default|1|2.021|—|0.83|
-|tensor_cast.shift_and_update_input_ids.default|3|6.002|—|0.02|
+|aten.copy_.default|8|16.010|—|0.05|
+|aten.mul.Tensor|3|6.037|—|0.50|
+|aten.cos.default|1|2.015|—|0.59|
+|aten.sin.default|1|2.015|—|0.59|
+|tensor_cast.shift_and_update_input_ids.default|3|6.001|—|0.02|
 
 </details>
 
@@ -94,34 +94,34 @@ MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
 
 |算子|次数|合计 µs|MFU %|MBU %|
 |---|---:|---:|---:|---:|
-|tensor_cast.grouped_rmsnorm.default|2|9.374|—|45.86|
+|tensor_cast.grouped_rmsnorm.default|2|7.809|—|39.02|
 |aten.t.default|16|0.000|—|—|
 |aten.view.default|24|0.000|—|—|
-|aten.mm.default|16|110.892|18.36|22.29|
+|aten.mm.default|16|109.477|13.17|21.54|
 |aten._unsafe_view.default|14|0.000|—|—|
-|aten.div.Tensor|4|8.057|—|0.56|
-|aten.silu.default|3|6.112|—|1.46|
-|tensor_cast.hc_gated_stream_mean.default|2|6.012|—|26.77|
+|aten.div.Tensor|4|8.040|—|0.40|
+|aten.silu.default|3|6.079|—|1.04|
+|tensor_cast.hc_gated_stream_mean.default|2|5.425|—|21.01|
 |aten.sigmoid.default|3|6.001|—|0.01|
-|aten.mul.Tensor|7|17.215|—|14.94|
+|aten.mul.Tensor|7|16.277|—|11.19|
 |aten.transpose.int|2|0.000|—|—|
-|tensor_cast.linear_attn_causal_conv.default|1|2.913|—|25.07|
+|tensor_cast.linear_attn_causal_conv.default|1|2.652|—|19.67|
 |aten.split_with_sizes.default|1|0.000|—|—|
-|tensor_cast.linear_attn_fused_gdn_gating.default|1|2.679|—|20.28|
-|tensor_cast.linear_attn_chunk_gated_delta_rule.default|1|53.676|6.37|12.93|
-|tensor_cast.linear_attn_gated_rmsnorm.default|1|2.671|—|20.09|
+|tensor_cast.linear_attn_fused_gdn_gating.default|1|2.481|—|15.51|
+|tensor_cast.linear_attn_chunk_gated_delta_rule.default|1|53.414|6.40|12.60|
+|tensor_cast.linear_attn_gated_rmsnorm.default|1|2.475|—|15.35|
 |aten.unsqueeze.default|5|0.000|—|—|
-|aten.add.Tensor|3|9.017|—|26.77|
-|aten._to_copy.default|2|4.043|—|0.86|
-|aten._softmax.default|1|2.056|—|2.17|
-|aten.topk.default|1|2.031|—|1.20|
-|aten.sum.dim_IntList|2|5.007|—|16.09|
-|aten.div_.Tensor|1|2.002|—|0.07|
-|tensor_cast.init_routing_v2.default|1|3.008|—|26.80|
-|tensor_cast.dynamic_quantize_mxfp4.default|1|3.132|—|28.91|
-|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.359|2.16|75.37|
-|tensor_cast.grouped_matmul_mxfp4.default|1|46.485|2.00|71.39|
-|tensor_cast.unpermute_tokens.default|1|3.790|—|37.78|
+|aten.add.Tensor|3|8.137|—|21.01|
+|aten._to_copy.default|2|4.031|—|0.61|
+|aten._softmax.default|1|2.040|—|1.55|
+|aten.topk.default|1|2.022|—|0.86|
+|aten.sum.dim_IntList|2|4.713|—|12.10|
+|aten.div_.Tensor|1|2.001|—|0.05|
+|tensor_cast.init_routing_v2.default|1|2.714|—|21.04|
+|tensor_cast.dynamic_quantize_mxfp4.default|1|2.802|—|22.89|
+|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.273|1.53|75.36|
+|tensor_cast.grouped_matmul_mxfp4.default|1|46.207|1.43|71.34|
+|tensor_cast.unpermute_tokens.default|1|3.268|—|31.04|
 
 </details>
 
@@ -130,38 +130,38 @@ MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
 
 |算子|次数|合计 µs|MFU %|MBU %|
 |---|---:|---:|---:|---:|
-|tensor_cast.qwen4_ngram_hash.default|1|2.004|—|0.15|
-|aten.embedding.default|1|2.227|—|8.15|
+|tensor_cast.qwen4_ngram_hash.default|1|2.003|—|0.11|
+|aten.embedding.default|1|2.161|—|5.95|
 |aten.view.default|29|0.000|—|—|
 |aten.t.default|18|0.000|—|—|
-|aten.mm.default|18|133.596|22.22|26.11|
+|aten.mm.default|18|131.953|15.93|25.43|
 |aten._unsafe_view.default|16|0.000|—|—|
-|tensor_cast.grouped_rmsnorm.default|5|23.434|—|45.86|
-|tensor_cast.qwen4_ple_gate.default|1|3.453|—|33.66|
-|tensor_cast.qwen4_ple_short_conv.default|1|2.913|—|25.07|
-|aten.add.Tensor|5|15.700|—|29.04|
-|aten.div.Tensor|4|8.057|—|0.56|
-|aten.silu.default|3|6.112|—|1.46|
-|tensor_cast.hc_gated_stream_mean.default|2|6.012|—|26.77|
+|tensor_cast.grouped_rmsnorm.default|5|19.523|—|39.02|
+|tensor_cast.qwen4_ple_gate.default|1|3.029|—|27.18|
+|tensor_cast.qwen4_ple_short_conv.default|1|2.652|—|19.67|
+|aten.add.Tensor|5|14.037|—|23.01|
+|aten.div.Tensor|4|8.040|—|0.40|
+|aten.silu.default|3|6.079|—|1.04|
+|tensor_cast.hc_gated_stream_mean.default|2|5.425|—|21.01|
 |aten.sigmoid.default|3|6.001|—|0.01|
-|aten.mul.Tensor|7|17.215|—|14.94|
+|aten.mul.Tensor|7|16.277|—|11.19|
 |aten.transpose.int|2|0.000|—|—|
-|tensor_cast.linear_attn_causal_conv.default|1|2.913|—|25.07|
+|tensor_cast.linear_attn_causal_conv.default|1|2.652|—|19.67|
 |aten.split_with_sizes.default|1|0.000|—|—|
-|tensor_cast.linear_attn_fused_gdn_gating.default|1|2.679|—|20.28|
-|tensor_cast.linear_attn_chunk_gated_delta_rule.default|1|53.676|6.37|12.93|
-|tensor_cast.linear_attn_gated_rmsnorm.default|1|2.671|—|20.09|
+|tensor_cast.linear_attn_fused_gdn_gating.default|1|2.481|—|15.51|
+|tensor_cast.linear_attn_chunk_gated_delta_rule.default|1|53.414|6.40|12.60|
+|tensor_cast.linear_attn_gated_rmsnorm.default|1|2.475|—|15.35|
 |aten.unsqueeze.default|5|0.000|—|—|
-|aten._to_copy.default|2|4.043|—|0.86|
-|aten._softmax.default|1|2.056|—|2.17|
-|aten.topk.default|1|2.031|—|1.20|
-|aten.sum.dim_IntList|2|5.007|—|16.09|
-|aten.div_.Tensor|1|2.002|—|0.07|
-|tensor_cast.init_routing_v2.default|1|3.008|—|26.80|
-|tensor_cast.dynamic_quantize_mxfp4.default|1|3.132|—|28.91|
-|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.359|2.16|75.37|
-|tensor_cast.grouped_matmul_mxfp4.default|1|46.485|2.00|71.39|
-|tensor_cast.unpermute_tokens.default|1|3.790|—|37.78|
+|aten._to_copy.default|2|4.031|—|0.61|
+|aten._softmax.default|1|2.040|—|1.55|
+|aten.topk.default|1|2.022|—|0.86|
+|aten.sum.dim_IntList|2|4.713|—|12.10|
+|aten.div_.Tensor|1|2.001|—|0.05|
+|tensor_cast.init_routing_v2.default|1|2.714|—|21.04|
+|tensor_cast.dynamic_quantize_mxfp4.default|1|2.802|—|22.89|
+|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.273|1.53|75.36|
+|tensor_cast.grouped_matmul_mxfp4.default|1|46.207|1.43|71.34|
+|tensor_cast.unpermute_tokens.default|1|3.268|—|31.04|
 
 </details>
 
@@ -170,42 +170,42 @@ MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
 
 |算子|次数|合计 µs|MFU %|MBU %|
 |---|---:|---:|---:|---:|
-|tensor_cast.grouped_rmsnorm.default|2|9.374|—|45.86|
+|tensor_cast.grouped_rmsnorm.default|2|7.809|—|39.02|
 |aten.t.default|12|0.000|—|—|
 |aten.view.default|44|0.000|—|—|
-|aten.mm.default|12|75.392|12.09|16.33|
+|aten.mm.default|12|74.304|8.69|15.40|
 |aten._unsafe_view.default|12|0.000|—|—|
-|aten.div.Tensor|4|8.057|—|0.56|
-|aten.silu.default|3|6.112|—|1.46|
-|tensor_cast.hc_gated_stream_mean.default|2|6.012|—|26.77|
-|aten.sigmoid.default|4|8.448|—|4.24|
-|aten.mul.Tensor|8|19.885|—|15.63|
+|aten.div.Tensor|4|8.040|—|0.40|
+|aten.silu.default|3|6.079|—|1.04|
+|tensor_cast.hc_gated_stream_mean.default|2|5.425|—|21.01|
+|aten.sigmoid.default|4|8.317|—|3.05|
+|aten.mul.Tensor|8|18.752|—|11.74|
 |aten.transpose.int|4|0.000|—|—|
-|tensor_cast.dynamic_quantize_symmetric.default|4|8.671|—|6.19|
-|tensor_cast.fp8_linear.default|4|26.498|16.91|19.62|
+|tensor_cast.dynamic_quantize_symmetric.default|4|8.475|—|4.48|
+|tensor_cast.fp8_linear.default|4|26.276|12.08|19.11|
 |aten.split.Tensor|1|0.000|—|—|
-|aten.clone.default|1|2.447|—|14.61|
-|aten.cat.default|2|4.028|—|0.55|
-|tensor_cast.qsa_qk_norm_rope.default|1|2.510|—|16.26|
-|tensor_cast.reshape_and_cache.default|1|2.112|—|4.24|
+|aten.clone.default|1|2.317|—|10.93|
+|aten.cat.default|2|4.020|—|0.39|
+|tensor_cast.qsa_qk_norm_rope.default|1|2.361|—|12.25|
+|tensor_cast.reshape_and_cache.default|1|2.079|—|3.05|
 |aten.slice.Tensor|2|0.000|—|—|
-|tensor_cast.qsa_indexer_q_norm_rope.default|1|2.063|—|2.44|
-|tensor_cast.qsa_indexer_k_pool_cache.default|1|2.009|—|0.36|
-|tensor_cast.qsa_indexer.default|1|80.538|4.64|75.03|
+|tensor_cast.qsa_indexer_q_norm_rope.default|1|2.045|—|1.75|
+|tensor_cast.qsa_indexer_k_pool_cache.default|1|2.006|—|0.25|
+|tensor_cast.qsa_indexer.default|1|58.506|4.53|73.16|
 |aten.select.int|2|0.000|—|—|
-|tensor_cast.qsa_sparse_attention.default|1|80.220|83.95|29.09|
+|tensor_cast.qsa_sparse_attention.default|1|58.281|81.85|28.36|
 |aten.unsqueeze.default|5|0.000|—|—|
-|aten.add.Tensor|3|9.017|—|26.77|
-|aten._to_copy.default|2|4.043|—|0.86|
-|aten._softmax.default|1|2.056|—|2.17|
-|aten.topk.default|1|2.031|—|1.20|
-|aten.sum.dim_IntList|2|5.007|—|16.09|
-|aten.div_.Tensor|1|2.002|—|0.07|
-|tensor_cast.init_routing_v2.default|1|3.008|—|26.80|
-|tensor_cast.dynamic_quantize_mxfp4.default|1|3.132|—|28.91|
-|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.359|2.16|75.37|
-|tensor_cast.grouped_matmul_mxfp4.default|1|46.485|2.00|71.39|
-|tensor_cast.unpermute_tokens.default|1|3.790|—|37.78|
+|aten.add.Tensor|3|8.137|—|21.01|
+|aten._to_copy.default|2|4.031|—|0.61|
+|aten._softmax.default|1|2.040|—|1.55|
+|aten.topk.default|1|2.022|—|0.86|
+|aten.sum.dim_IntList|2|4.713|—|12.10|
+|aten.div_.Tensor|1|2.001|—|0.05|
+|tensor_cast.init_routing_v2.default|1|2.714|—|21.04|
+|tensor_cast.dynamic_quantize_mxfp4.default|1|2.802|—|22.89|
+|tensor_cast.grouped_matmul_mxfp4_swiglu_quant.default|1|86.273|1.53|75.36|
+|tensor_cast.grouped_matmul_mxfp4.default|1|46.207|1.43|71.34|
+|tensor_cast.unpermute_tokens.default|1|3.268|—|31.04|
 
 </details>
 
@@ -214,41 +214,41 @@ MTP3 · A5_950DT · 每副本 BS 24 · 1 个采样步 · 平均时延 7.803 ms
 
 |算子|次数|合计 µs|MFU %|MBU %|
 |---|---:|---:|---:|---:|
-|aten._to_copy.default|9|22.081|—|14.78|
-|aten.pow.Tensor_Scalar|3|8.682|—|24.71|
-|aten.mean.dim|4|9.901|—|15.36|
+|aten._to_copy.default|9|20.894|—|11.08|
+|aten.pow.Tensor_Scalar|3|7.900|—|19.24|
+|aten.mean.dim|4|9.346|—|11.52|
 |aten.add_.Scalar|2|4.000|—|0.01|
-|aten.rsqrt.default|3|6.001|—|0.02|
-|aten.mul.Tensor|15|40.603|—|20.89|
-|aten.cat.default|3|6.475|—|5.87|
+|aten.rsqrt.default|3|6.001|—|0.01|
+|aten.mul.Tensor|15|37.514|—|16.02|
+|aten.cat.default|3|6.336|—|4.25|
 |aten.t.default|19|0.000|—|—|
 |aten.view.default|47|0.000|—|—|
-|aten.mm.default|19|131.260|18.04|22.10|
+|aten.mm.default|19|129.518|12.95|21.32|
 |aten._unsafe_view.default|19|0.000|—|—|
-|aten.repeat.default|1|2.559|—|17.47|
-|tensor_cast.grouped_rmsnorm.default|2|9.374|—|45.86|
-|aten.div.Tensor|5|10.085|—|0.67|
-|aten.silu.default|4|8.140|—|1.37|
-|tensor_cast.hc_gated_stream_mean.default|2|6.012|—|26.77|
-|aten.sigmoid.default|5|11.342|—|9.47|
+|aten.repeat.default|1|2.396|—|13.22|
+|tensor_cast.grouped_rmsnorm.default|2|7.809|—|39.02|
+|aten.div.Tensor|5|10.060|—|0.48|
+|aten.silu.default|4|8.099|—|0.98|
+|tensor_cast.hc_gated_stream_mean.default|2|5.425|—|21.01|
+|aten.sigmoid.default|5|10.951|—|6.94|
 |aten.split.Tensor|1|0.000|—|—|
-|aten.clone.default|1|2.447|—|14.61|
-|tensor_cast.qsa_qk_norm_rope.default|1|2.510|—|16.26|
-|tensor_cast.reshape_and_cache.default|1|2.112|—|4.24|
+|aten.clone.default|1|2.317|—|10.93|
+|tensor_cast.qsa_qk_norm_rope.default|1|2.361|—|12.25|
+|tensor_cast.reshape_and_cache.default|1|2.079|—|3.05|
 |aten.slice.Tensor|2|0.000|—|—|
-|tensor_cast.qsa_indexer_q_norm_rope.default|1|2.063|—|2.44|
-|tensor_cast.qsa_indexer.default|1|80.538|9.29|75.03|
+|tensor_cast.qsa_indexer_q_norm_rope.default|1|2.045|—|1.75|
+|tensor_cast.qsa_indexer.default|1|58.506|9.06|73.16|
 |aten.select.int|2|0.000|—|—|
-|tensor_cast.qsa_sparse_attention.default|1|80.220|83.95|29.09|
+|tensor_cast.qsa_sparse_attention.default|1|58.281|81.85|28.36|
 |aten.unsqueeze.default|5|0.000|—|—|
-|aten.add.Tensor|5|13.037|—|18.64|
-|aten._softmax.default|1|2.056|—|2.17|
-|aten.topk.default|1|2.031|—|1.20|
-|aten.sum.dim_IntList|2|5.007|—|16.09|
-|aten.div_.Tensor|1|2.002|—|0.07|
-|tensor_cast.init_routing_v2.default|1|3.008|—|26.80|
-|tensor_cast.grouped_matmul_swiglu.default|1|311.293|2.40|78.72|
-|tensor_cast.grouped_matmul.default|1|158.705|2.35|77.48|
-|tensor_cast.unpermute_tokens.default|1|3.790|—|37.78|
+|aten.add.Tensor|5|12.157|—|14.19|
+|aten._softmax.default|1|2.040|—|1.55|
+|aten.topk.default|1|2.022|—|0.86|
+|aten.sum.dim_IntList|2|4.713|—|12.10|
+|aten.div_.Tensor|1|2.001|—|0.05|
+|tensor_cast.init_routing_v2.default|1|2.714|—|21.04|
+|tensor_cast.grouped_matmul_swiglu.default|1|310.967|1.70|78.71|
+|tensor_cast.grouped_matmul.default|1|158.380|1.67|77.47|
+|tensor_cast.unpermute_tokens.default|1|3.268|—|31.04|
 
 </details>

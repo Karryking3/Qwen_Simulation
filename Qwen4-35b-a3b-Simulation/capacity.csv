@@ -1,0 +1,5 @@
+device,input,page_tokens,pool_pages,request_pages,replicas,per_replica,total,next_remaining_pages
+A3,16384,1024,1210,18,2,32,64,616
+A3,131072,1024,1210,130,2,9,18,-90
+950,16384,640,3846,45,1,85,85,-24
+950,131072,640,3846,224,1,17,17,-186

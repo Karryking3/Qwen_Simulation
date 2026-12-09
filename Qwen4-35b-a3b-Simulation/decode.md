@@ -1,5 +1,7 @@
 # 部署校准后的纯 Decode 仿真
 
+> [本轮部署结果与逐层调用](deployment/README.md)。以下为历史版本，保留用于对照。
+
 > [纯 P 复核与 A3 C8、950 C8/C4 仿真](kv_review.md)。旧纯 P 表未按部署单步预算重搜，仅供参考。
 
 [逐层索引](operators/README.md) · [边界数值](decode.csv) · [A3 和 950 容量依据](部署校准.md)

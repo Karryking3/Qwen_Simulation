@@ -1,0 +1,4 @@
+case,raw_service_s,fit_service_s,factor,holdout_runs,holdout_ttft_mape_pct
+P1,0.39038,0.77841,1.994,4,1.31
+P2,3.23647,7.774,2.402,3,0.53
+P3,0.34371,0.97613,2.84,4,1.71

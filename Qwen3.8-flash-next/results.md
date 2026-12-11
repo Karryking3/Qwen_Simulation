@@ -1,5 +1,18 @@
 # 仿真 98 组结果
 
+## KV Cache 精度与 MTP 参数
+
+| 平台与结果组 | 主 K/V 缓存 | Indexer KV | 仿真配置 |
+|---|---|---|---|
+| A3 752T、A5 950DT（`scan`） | INT8（C8） | 模型默认 dtype，未单独量化 | `--quantize-attention-action INT8` |
+| H20、H200 主结果（`nv`） | NVFP4（C4）容量与读取量模型 | FP8（C8）容量与读取量模型 | 底图为 BF16，主 KV 按 0.5625 B/元素，Indexer 按 1 B/元素折算 |
+| H20、H200 对照（`scan`） | FP8（C8） | 模型默认 dtype，未单独量化 | `--quantize-attention-action FP8` |
+
+上述配置用于各平台对应的纯 P 和纯 D。NVIDIA 主结果中的 NVFP4 与 Indexer FP8 是仿真折算，底图算子命令使用 `--quantize-attention-action DISABLED`。
+
+所有 MTP3 纯 D 统一配置 `--num-speculative-tokens 3 --acceptance-length 2.1`。每步平均接受 2.1 个草稿 token，按三个草稿位置整体折算为 **70%**。计入目标模型每步额外生成的 1 个 token，平均有效输出为 **3.1 token/步**。70% 是仿真假设，逐位置接受率和实测接受率未采集。
+
+
 **A3 752T 的纯 D 使用 C8（INT8 KV Cache）**，仿真参数为 `--quantize-attention-action INT8`。128K、MTP3、4 张物理卡的最优点为 TP1/DP8/EP8、全局并发 160、TPOT 17.2406 ms、单卡 2,320.11 output TPS。11 月 27 日的 BF16 KV 基线为 1,655.22 output TPS/卡（并发 88）。两轮显存预留也有变化，40.2% 为各自最优点的差值。
 
 

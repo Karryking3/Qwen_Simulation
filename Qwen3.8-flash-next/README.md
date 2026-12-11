@@ -181,3 +181,7 @@ P 为逻辑输入 TPS 和 TTFT，D 为输出 TPS 和 TPOT。并发为全局值�
 ## 原始数据
 
 [原始日志、命令、指标和逐算子轨迹](raw/pytorch210-and-audit.tar.gz)。`decode210` 和 `prefill210` 存放完整寻优日志。`audit188` 和 `auditP` 包含融合对照、时延边界及算子轨迹。
+
+## 逐层 MFU、MBU 与逐次调用
+
+[逐层报告和 Top 15](layers/README.md)

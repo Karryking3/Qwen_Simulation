@@ -1,5 +1,8 @@
 # 仿真 98 组结果
 
+**A3 752T 的纯 D 使用 C8（INT8 KV Cache）**，仿真参数为 `--quantize-attention-action INT8`。128K、MTP3、4 张物理卡的最优点为 TP1/DP8/EP8、全局并发 160、TPOT 17.2406 ms、单卡 2,320.11 output TPS。11 月 27 日的 BF16 KV 基线为 1,655.22 output TPS/卡（并发 88）。两轮显存预留也有变化，40.2% 为各自最优点的差值。
+
+
 > [!important] Decode 仿真环境修正
 > 下方纯 D 已按 PyTorch 2.10 重新寻优，见 [[纯D MoE融合复核]]。
 

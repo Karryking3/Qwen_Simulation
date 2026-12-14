@@ -30,7 +30,7 @@
 在终端克隆仓库。以下两组命令均从仓库根目录执行，输出写入临时副本，保留原始文件。
 
 ```bash
-git clone https://github.com/Karryking3/Qwen_Simulation.git
+git clone https://gitcode.com/yuyinkai1/MindStudio-Modeling_1120
 cd Qwen_Simulation
 ```
 

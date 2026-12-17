@@ -1,0 +1,285 @@
+diff --git a/tensor_cast/core/input_generator.py b/tensor_cast/core/input_generator.py
+index 16753a62..99f9ccb4 100644
+--- a/tensor_cast/core/input_generator.py
++++ b/tensor_cast/core/input_generator.py
+@@ -432,6 +432,10 @@ def generate_inputs(model, requests: list[RequestInfo], block_size: int = 128):
+         "qwen3_5",
+         "qwen3_5_moe",
+         "qwen3_5_moe_text",
++        "qwen4_exp",
++        "qwen4_exp_text",
++        "qwen4_moe",
++        "qwen4_moe_text",
+     ):
+         cache_position = torch.arange(context_length, context_length + num_tokens, dtype=torch.long, device="cpu")
+         cache_position.tensor_cast_query_lens = tuple(query_len for _ in range(batch_size))
+@@ -1515,7 +1519,7 @@ def kv_cache_excluded_layer_indices(model) -> set[int]:
+         "model_type",
+         None,
+     )
+-    if model_type in ("qwen3_5", "qwen3_5_moe", "qwen3_5_moe_text", "qwen4_exp"):
++    if model_type in ("qwen3_5", "qwen3_5_moe", "qwen3_5_moe_text", "qwen4_exp", "qwen4_exp_text", "qwen4_moe", "qwen4_moe_text"):
+         layer_types = getattr(getattr(model, "text_config", None), "layer_types", None)
+         if not isinstance(layer_types, list):
+             return set()
+@@ -2708,6 +2712,10 @@ def generate_inputs_varlen(model, requests: list[RequestInfo], block_size):
+         "qwen3_5",
+         "qwen3_5_moe",
+         "qwen3_5_moe_text",
++        "qwen4_exp",
++        "qwen4_exp_text",
++        "qwen4_moe",
++        "qwen4_moe_text",
+     ):
+         cache_positions = []
+         first_context_length = 0
+diff --git a/tensor_cast/ops/qwen4_exp.py b/tensor_cast/ops/qwen4_exp.py
+index ac1ddf6a..02ddde37 100644
+--- a/tensor_cast/ops/qwen4_exp.py
++++ b/tensor_cast/ops/qwen4_exp.py
+@@ -158,3 +158,9 @@ def _(
+     residual add stay outside the kernel.
+     """
+     return torch.empty_like(x).contiguous()
++
++
++@register_tensor_cast_op("qwen4_ple_ddr_lookup")
++def _(weight: torch.Tensor, indices: torch.Tensor, ddr_gbps: float) -> torch.Tensor:
++    """Return gathered PLE n-gram rows loaded from host DDR memory."""
++    return weight.new_empty((*indices.shape, weight.shape[-1]))
+diff --git a/tensor_cast/performance_model/__init__.py b/tensor_cast/performance_model/__init__.py
+index ead28543..844637f9 100644
+--- a/tensor_cast/performance_model/__init__.py
++++ b/tensor_cast/performance_model/__init__.py
+@@ -16,6 +16,7 @@
+ 
+ import logging
+ import math
++import os
+ from dataclasses import dataclass
+ from decimal import ROUND_CEILING, Decimal
+ from pathlib import Path
+@@ -4685,6 +4686,7 @@ def _estimate_qsa_sparse_attention_breakdown(
+     seq_lens_values: list[int] | None = None,
+     query_lens_values: list[int] | None = None,
+     is_decode_values: list[bool] | None = None,
++    kv_element_bytes: float | None = None,
+ ):
+     """Estimate FLOPs and memory bytes for qsa_sparse_attention.
+ 
+@@ -4701,6 +4703,13 @@ def _estimate_qsa_sparse_attention_breakdown(
+     K = topk_blocks
+     B_s = compress_ratio
+     s = query.element_size()
++    env_kv_bytes = os.environ.get("TENSOR_CAST_QSA_KV_BYTES", "")
++    if env_kv_bytes:
++        s_kv = float(env_kv_bytes)
++    elif kv_element_bytes is not None:
++        s_kv = float(kv_element_bytes)
++    else:
++        s_kv = float(s)
+ 
+     Q_b_list = _resolve_attention_lengths(query_lens, query_lens_values, fallback_total=T)
+     L_b_list = _resolve_attention_lengths(seq_lens, seq_lens_values, fallback_total=T)
+@@ -4754,7 +4763,7 @@ def _estimate_qsa_sparse_attention_breakdown(
+             # Decode: selected complete-block capacity plus the always-visible
+             # frontier tokens.
+             effective_attended_pairs = min(K, L_b // B_s if B_s > 0 else 0) * B_s + L_b % B_s
+-        kv_read_bytes = 2 * s * effective_attended_pairs * N_kv * D
++        kv_read_bytes = 2 * s_kv * effective_attended_pairs * N_kv * D
+         kv_bytes += kv_read_bytes
+ 
+     mma_total = attn_mma
+@@ -4765,6 +4774,12 @@ def _estimate_qsa_sparse_attention_breakdown(
+         "mma_total": mma_total,
+         "gp_total": gp_total,
+         "bytes_total": bytes_total,
++        "qo_bytes": qo_bytes,
++        "kv_bytes": kv_bytes,
++        "topk_bytes": topk_bytes,
++        "Q_b_list": Q_b_list,
++        "L_b_list": L_b_list,
++        "is_decode_values": is_decode_values,
+     }
+ 
+ 
+@@ -4936,6 +4951,8 @@ def _(
+     topk_blocks = op_invoke_info.kwargs["topk_blocks"]
+     compress_ratio = op_invoke_info.kwargs["compress_ratio"]
+ 
++    key_cache = op_invoke_info.args[1]
++    kv_element_bytes = key_cache.element_size() if isinstance(key_cache, torch.Tensor) else query.element_size()
+     breakdown = _estimate_qsa_sparse_attention_breakdown(
+         query,
+         seq_lens,
+@@ -4948,6 +4965,7 @@ def _(
+         op_invoke_info.kwargs.get("seq_lens_values"),
+         op_invoke_info.kwargs.get("query_lens_values"),
+         op_invoke_info.kwargs.get("is_decode_values"),
++        kv_element_bytes=kv_element_bytes,
+     )
+ 
+     properties = op_invoke_info.get_memory_access_properties(
+@@ -5235,3 +5253,5 @@ def _query_gather_prep_properties(info):
+     # Pure layout/copy kernel: both input fragments read once, output written
+     # once. No materialized token-major concatenation or second copy.
+     return info.get_memory_access_properties()
++
++from . import a5_qwen4_calibration  # noqa: E402,F401
+diff --git a/tensor_cast/performance_model/builtin_model/qwen4_exp.py b/tensor_cast/performance_model/builtin_model/qwen4_exp.py
+index 969c132f..ab9eb514 100644
+--- a/tensor_cast/performance_model/builtin_model/qwen4_exp.py
++++ b/tensor_cast/performance_model/builtin_model/qwen4_exp.py
+@@ -164,3 +164,32 @@ def _(
+     properties.memory_read_bytes += byte_count(channels * kernel_size, x.dtype)
+     _accumulate_compute_ops(properties, x.dtype, gp_ops=conv_gp_ops)
+     return properties
++
++
++from ..base import PerformanceModel
++from ..op_estimator_registry import register_op_estimator
++
++
++@register_op_estimator(torch.ops.tensor_cast.qwen4_ple_ddr_lookup.default, None)
++def _estimate_ple_ddr_lookup(op, device):
++    weight, indices, ddr_gbps = op.args
++    if device.host_bandwidth_bytes_ps <= 0 or device.host_transfer_efficiency <= 0:
++        raise ValueError("PLE DDR offload requires a configured host link")
++    row_bytes = weight.shape[-1] * weight.element_size()
++    result_bytes = indices.numel() * row_bytes
++    index_bytes = indices.numel() * indices.element_size()
++    link_bw = device.host_bandwidth_bytes_ps * device.host_transfer_efficiency
++    index_time = device.host_latency_s + index_bytes / link_bw
++    ddr_time = result_bytes / (ddr_gbps * 1e9)
++    h2d_time = device.host_latency_s + result_bytes / link_bw
++    return PerformanceModel.Result(
++        execution_time_s=index_time + ddr_time + h2d_time,
++        statistics={
++            "ddr_read_bytes": result_bytes,
++            "ddr_read_time_s": ddr_time,
++            "index_transfer_bytes": index_bytes,
++            "index_transfer_time_s": index_time,
++            "host_to_device_bytes": result_bytes,
++            "host_to_device_time_s": h2d_time,
++        },
++    )
+diff --git a/tensor_cast/transformers/builtin_model/qwen4_exp.py b/tensor_cast/transformers/builtin_model/qwen4_exp.py
+index ba28a24a..c109f31e 100644
+--- a/tensor_cast/transformers/builtin_model/qwen4_exp.py
++++ b/tensor_cast/transformers/builtin_model/qwen4_exp.py
+@@ -36,6 +36,8 @@ MTP classes for qwen4_exp (``_keys_to_ignore_on_load_unexpected=[r"^mtp.*"]``),
+ so this profile registers no ``mtp_block_module_name``.
+ """
+ 
++import os
++
+ import torch
+ import torch.nn.functional as F
+ 
+@@ -124,8 +126,13 @@ def _patched_linear_attn_forward(
+     core_batch_size = batch_size
+     core_seq_len = seq_len
+     if flatten_decode_batch:
+-        core_batch_size = batch_size * seq_len
+-        core_seq_len = 1
++        q_lens = getattr(cache_position, "tensor_cast_query_lens", None)
++        if q_lens and len(set(q_lens)) == 1 and len(q_lens) * q_lens[0] == batch_size * seq_len:
++            core_batch_size = len(q_lens)
++            core_seq_len = q_lens[0]
++        else:
++            core_batch_size = batch_size * seq_len
++            core_seq_len = 1
+         mixed_qkv = mixed_qkv.reshape(core_batch_size, core_seq_len, -1)
+         z = z.reshape(core_batch_size, core_seq_len, local_num_v_heads, self.head_v_dim)
+         b = b.reshape(core_batch_size, core_seq_len, -1)
+@@ -249,6 +256,7 @@ def _patched_ngram_embedding_forward(
+     self,
+     input_ids: torch.Tensor,
+     past_key_values=None,
++    **kwargs,
+ ) -> torch.Tensor:
+     """N-gram hash rerouted to the ``qwen4_ngram_hash`` meta op.
+ 
+@@ -269,6 +277,11 @@ def _patched_ngram_embedding_forward(
+         self.heads_per_ngram,
+         self.eos_token_id,
+     )
++    ddr_bw = float(os.environ.get("TENSOR_CAST_PLE_DDR_GBPS", "0") or 0)
++    if ddr_bw > 0:
++        return torch.ops.tensor_cast.qwen4_ple_ddr_lookup(
++            self.ngram_embedding.weight, ngram_ids, ddr_bw
++        ).flatten(-2)
+     return self.ngram_embedding(ngram_ids).flatten(-2)
+ 
+ 
+@@ -278,6 +291,7 @@ def _patched_ple_forward(
+     input_ids: torch.Tensor,
+     past_key_values=None,
+     conv_mask: torch.Tensor | None = None,
++    **kwargs,
+ ) -> torch.Tensor:
+     """PLE layer rerouted to qwen4 meta ops (official ``Qwen4ExpTextPLELayer``).
+ 
+@@ -343,13 +357,17 @@ def _patch_qwen4_exp_qsa_attention(model, text_config):
+     if model.parallel_group_manager is not None and model.parallel_group_manager.tp_group is not None:
+         tp_size = model.parallel_group_manager.tp_group.world_size
+         tp_rank = model.parallel_group_manager.tp_group.rank_in_group
+-    if indexer_n_heads % tp_size != 0:
+-        raise ValueError(
+-            "Qwen4Exp QSA indexer requires tp_size to divide indexer_n_heads "
+-            f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
+-        )
+-    per_rank_indexer_heads = indexer_n_heads // tp_size
+-    indexer_head_start = tp_rank * per_rank_indexer_heads
++    if os.environ.get("TENSOR_CAST_REPLICATE_QSA_INDEXER", "1") == "1":
++        per_rank_indexer_heads = indexer_n_heads
++        indexer_head_start = 0
++    else:
++        if indexer_n_heads % tp_size != 0:
++            raise ValueError(
++                "Qwen4Exp QSA indexer requires tp_size to divide indexer_n_heads "
++                f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
++            )
++        per_rank_indexer_heads = indexer_n_heads // tp_size
++        indexer_head_start = tp_rank * per_rank_indexer_heads
+ 
+     patched_count = 0
+     for _, module in list(model._inner.named_modules()):
+diff --git a/tensor_cast/transformers/builtin_model/qwen4_moe.py b/tensor_cast/transformers/builtin_model/qwen4_moe.py
+index f8675215..7412ee05 100644
+--- a/tensor_cast/transformers/builtin_model/qwen4_moe.py
++++ b/tensor_cast/transformers/builtin_model/qwen4_moe.py
+@@ -40,6 +40,8 @@ marker keeps transformers on 5.16, which is fine: only this profile is
+ unavailable there.
+ """
+ 
++import os
++
+ import torch
+ 
+ from ...layers.qwen4_exp_attention import Qwen4ExpQSAAttentionWrapper
+@@ -122,13 +124,17 @@ def _patch_qwen4_moe_qsa_attention(model, text_config):
+     if model.parallel_group_manager is not None and model.parallel_group_manager.tp_group is not None:
+         tp_size = model.parallel_group_manager.tp_group.world_size
+         tp_rank = model.parallel_group_manager.tp_group.rank_in_group
+-    if indexer_n_heads % tp_size != 0:
+-        raise ValueError(
+-            "Qwen4Moe QSA indexer requires tp_size to divide indexer_n_heads "
+-            f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
+-        )
+-    per_rank_indexer_heads = indexer_n_heads // tp_size
+-    indexer_head_start = tp_rank * per_rank_indexer_heads
++    if os.environ.get("TENSOR_CAST_REPLICATE_QSA_INDEXER", "1") == "1":
++        per_rank_indexer_heads = indexer_n_heads
++        indexer_head_start = 0
++    else:
++        if indexer_n_heads % tp_size != 0:
++            raise ValueError(
++                "Qwen4Moe QSA indexer requires tp_size to divide indexer_n_heads "
++                f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
++            )
++        per_rank_indexer_heads = indexer_n_heads // tp_size
++        indexer_head_start = tp_rank * per_rank_indexer_heads
+ 
+     patched_count = 0
+     for _, module in list(model._inner.named_modules()):

@@ -1,0 +1,11 @@
+Base repository: https://gitcode.com/Ascend/msmodeling.git
+Upstream base commit: 04d6f187 (fix(profiling): reject mismatched database device profiles)
+
+Cherry-picked fork commits from https://gitcode.com/yuyinkai1/MindStudio-Modeling_1120.git (master):
+1. 56c9c6f1 (cherry-picked as a7c2d683): feat(transformers): add qwen4_moe model profile for official Qwen4
+2. e42e394f (cherry-picked as 7470b990): Qwen3.8 QSA/SP updates
+3. 5133f7b5 (cherry-picked as 6d9dc93d): Qwen3.8 QSA/SP updates
+
+How to apply calibration patch on top of the commits above:
+  git apply msmodeling_a5_c8_c4_calibration.patch
+  cp a5_qwen4_calibration.py <msmodeling>/tensor_cast/performance_model/a5_qwen4_calibration.py

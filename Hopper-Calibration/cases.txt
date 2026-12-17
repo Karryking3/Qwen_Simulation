@@ -1,0 +1,15 @@
+qw3.8-nxt 128K纯P单并发.rar
+H200  qw3.8-next 16k 纯D tp4 单并发.rar
+H200  qw3.8-next 16K tp 4 单并发.rar
+H200 128K  纯P 4tp 单并发.rar
+H200 128K纯D tp4 单并发.rar
+H20 纯P 0%cache qwen4 16K 单并发.rar
+H20 qwen4 128K纯D 9并发.rar
+H20 qwen4 16K纯D 29并发.rar
+H20 qwen4 纯P0%cache  128K并发1.rar
+H20 qwen4 纯P90%cache  128K并发1.rar
+H200 qwen4 128K纯D 17并发.rar
+H200 qwen4 16K纯D 80并发.rar
+H200qwen4-35B纯P0%cache 128K 单并发.rar
+H200qwen4-35B纯P0%cache 16K 单并发.rar
+H200qwen4-35B纯P90%cache 128K 单并发.rar

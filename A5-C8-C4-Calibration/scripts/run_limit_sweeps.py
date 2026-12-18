@@ -576,48 +576,126 @@ def main():
         q38_best_rows.append(max(lst, key=lambda x: x["new_tps_per_card"]))
 
     joint_rows = []
+    seen_joint = set()
 
-    def add_joint(model, quant, wl, mu, tier, p_topo, d_topo, d_mode, tp_peak, td, lin, lout, p_ttft, d_tpot, d_conc):
-        rp = tp_peak / lin
+    def _kv_max_q4(row: dict) -> int:
+        note = str(row.get("notes", ""))
+        if "b_max_kv=" in note:
+            return int(note.split("b_max_kv=", 1)[1])
+        return int(row["concurrency"])
+
+    def add_joint(
+        model,
+        quant,
+        wl,
+        prefix_hit_rate,
+        new_in_len,
+        full_in_len,
+        mu,
+        tier,
+        topo_mode,
+        p_topo,
+        d_topo,
+        d_mode,
+        tp_peak_new,
+        tp_peak_equiv,
+        td,
+        lout,
+        p_ttft,
+        d_tpot,
+        d_b_dp,
+        d_conc,
+        d_kv_max,
+    ):
+        jkey = (model, quant, wl, prefix_hit_rate, mu, tier, p_topo, d_topo, d_mode)
+        if jkey in seen_joint:
+            return
+        seen_joint.add(jkey)
+        rp = tp_peak_new / new_in_len
+        rp_equiv = tp_peak_equiv / full_in_len
+        assert abs(rp - rp_equiv) <= max(1e-3, 1e-4 * rp), f"P rps mismatch: {rp} vs {rp_equiv}"
         rd = td / lout
-        cont_out = 1.0 / (lin / tp_peak + lout / td)
+        cont_qps = 1.0 / (new_in_len / tp_peak_new + lout / td)
+        cont_out = lout * cont_qps
         cont_pd = rd / rp
         rps_11 = min(rp, rd)
         out_11 = rps_11 * lout / 2.0
-        max_u = 12 if lin <= 32768 else 36
-        opt_out, opt_x, opt_y, opt_in, bneck = best_joint_ratio(rp, rd, lin, lout, max_u)
+        in_new_11 = rps_11 * new_in_len / 2.0
+        in_equiv_11 = rps_11 * full_in_len / 2.0
+        max_u = 12 if full_in_len <= 32768 else 36
+        opt_out, opt_x, opt_y, opt_in, bneck = best_joint_ratio(rp, rd, new_in_len, lout, max_u)
+        assert round(cont_out, 1) >= round(opt_out, 1) - 0.1 and round(opt_out, 1) >= round(out_11, 1) - 0.1, (
+            f"Ordering violated: cont={cont_out:.2f}, opt={opt_out:.2f}, p1d1={out_11:.2f}"
+        )
         joint_rows.append({
-            "model": model, "quant": quant, "workload": wl, "mem_util": mu, "decode_tier": tier,
-            "p_topology": p_topo, "d_topology": d_topo, "d_mode": d_mode,
-            "p_device_ttft_ms": round(p_ttft, 2), "p_in_tps_card": round(tp_peak, 1),
-            "d_conc_global": d_conc, "d_tpot_ms": round(d_tpot, 2), "d_out_tps_card": round(td, 1),
-            "ideal_p_per_1d": round(cont_pd, 2), "cont_max_out_tps_card": round(cont_out, 1),
-            "p1d1_out_tps_card": round(out_11, 1), "opt_ratio_p_d": f"{opt_x}P:{opt_y}D",
-            "opt_bottleneck": bneck, "opt_out_tps_card": round(opt_out, 1),
+            "model": model,
+            "quant": quant,
+            "workload": wl,
+            "prefix_hit_rate": prefix_hit_rate,
+            "new_in_len": new_in_len,
+            "full_in_len": full_in_len,
+            "mem_util": mu,
+            "decode_tier": tier,
+            "topo_mode": topo_mode,
+            "p_topology": p_topo,
+            "d_topology": d_topo,
+            "d_mode": d_mode,
+            "p_device_ttft_ms": round(p_ttft, 2),
+            "p_in_tps_card": round(tp_peak_new, 1),
+            "p_in_equiv_tps_card": round(tp_peak_equiv, 1),
+            "d_b_per_dp": d_b_dp,
+            "d_conc_global": d_conc,
+            "d_kv_max_b_global": d_kv_max,
+            "d_tpot_ms": round(d_tpot, 2),
+            "d_out_tps_card": round(td, 1),
+            "ideal_p_per_1d": round(cont_pd, 2),
+            "cont_max_qps_card": round(cont_qps, 4),
+            "cont_max_out_tps_card": round(cont_out, 1),
+            "p1d1_in_new_tps_card": round(in_new_11, 1),
+            "p1d1_in_equiv_tps_card": round(in_equiv_11, 1),
+            "p1d1_out_tps_card": round(out_11, 1),
+            "opt_ratio_p_d": f"{opt_x}P:{opt_y}D",
+            "opt_bottleneck": bneck,
+            "opt_out_tps_card": round(opt_out, 1),
             "opt_total_tps_card": round(opt_out + opt_in, 1),
         })
 
+    joint_workloads = [
+        ("P1", "D1", "16K+1K", 0.0, 16384, 16384, 1024),
+        ("P2", "D2", "128K+1K", 0.0, 131072, 131072, 1024),
+        ("P3", "D2", "128K+1K(hit90%)", 0.90, 13107, 131072, 1024),
+    ]
+
     for quant in ("C8_std", "C4_std"):
         p_map = {r["scenario"]: r for r in q4_summary_rows if r["quant"] == quant and r["phase"] == "Prefill"}
-        for sp, sd, wl, lin, lout in [("P1", "D1", "16K+1K", 16384, 1024), ("P2", "D2", "128K+1K", 131072, 1024)]:
+        for sp, sd, wl, hit, n_lin, f_lin, lout in joint_workloads:
             pr = p_map[sp]
             for dr in q4_summary_rows:
                 if dr["quant"] == quant and dr["scenario"] == sd and dr["phase"] == "Decode" and dr["mode"] in ("MTP2_real", "MTP2_aligned250"):
+                    c = int(dr["concurrency"])
                     add_joint(
-                        "Qwen4-35B-A3B", quant, wl, dr["mem_util"], dr["tier"], "TP1/DP1/EP1", "TP1/DP1/EP1", dr["mode"],
-                        float(pr["new_tps_per_card"]), float(dr["new_tps_per_card"]), lin, lout,
-                        float(pr["device_ttft_ms"]), float(dr["tpot_ms"]), int(dr["concurrency"]),
+                        "Qwen4-35B-A3B", quant, wl, hit, n_lin, f_lin, dr["mem_util"], dr["tier"],
+                        "homogeneous", "TP1/DP1/EP1", "TP1/DP1/EP1", dr["mode"],
+                        float(pr["new_tps_per_card"]), float(pr["equiv_tps_per_card"]), float(dr["new_tps_per_card"]), lout,
+                        float(pr["device_ttft_ms"]), float(dr["tpot_ms"]), c, c, _kv_max_q4(dr),
                     )
-        for p_topo in ("TP1/DP4/EP4", "TP2/DP2/EP4"):
+        q38_pairs = [
+            ("homogeneous", "TP1/DP4/EP4", "TP1/DP4/EP4"),
+            ("homogeneous", "TP2/DP2/EP4", "TP2/DP2/EP4"),
+            ("mixed", "TP2/DP2/EP4", "TP1/DP4/EP4"),
+        ]
+        for tmode, p_topo, d_topo in q38_pairs:
             p_map38 = {r["scenario"]: r for r in q38_rows if r["quant"] == quant and r["phase"] == "Prefill" and r["topology"] == p_topo}
-            for sp, sd, wl, lin, lout in [("P1", "D1", "16K+1K", 16384, 1024), ("P2", "D2", "128K+1K", 131072, 1024)]:
+            for sp, sd, wl, hit, n_lin, f_lin, lout in joint_workloads:
                 pr = p_map38[sp]
                 for dr in q38_rows:
-                    if dr["quant"] == quant and dr["scenario"] == sd and dr["phase"] == "Decode" and dr["topology"] == "TP1/DP4/EP4" and dr["mode"] in ("MTP2_real", "MTP3_ref"):
+                    if dr["quant"] == quant and dr["scenario"] == sd and dr["phase"] == "Decode" and dr["topology"] == d_topo and dr["mode"] in ("MTP2_real", "MTP3_ref"):
                         add_joint(
-                            "Qwen3.8-Flash-Next", quant, wl, dr["mem_util"], dr["tier"], p_topo, dr["topology"], dr["mode"],
-                            float(pr["new_tps_per_card"]), float(dr["new_tps_per_card"]), lin, lout,
-                            float(pr["device_ttft_ms"]), float(dr["tpot_ms"]), int(dr["b_global"]),
+                            "Qwen3.8-Flash-Next", quant, wl, hit, n_lin, f_lin, dr["mem_util"], dr["tier"],
+                            tmode, p_topo, d_topo, dr["mode"],
+                            float(pr["new_tps_per_card"]), float(pr["equiv_tps_per_card"]), float(dr["new_tps_per_card"]), lout,
+                            float(pr["device_ttft_ms"]), float(dr["tpot_ms"]),
+                            int(dr["b_per_dp"]), int(dr["b_global"]), int(dr["kv_max_b_global"]),
                         )
 
     def write_csv(path: Path, rows: list[dict]):

@@ -194,6 +194,51 @@
 
 - **`MTP3_ref` 口径修正**：此前脚本误按 `2.1` 计算；现已按 `1 + 2.1 = 3.1` 修正并重新仿真：D1 `C8_std kv_limit` (`b=324`) 为 `6,238.3/card`（纯算力极限 `b=608` 达 **`7,765.8/card`**）；D2 `C4_std` 将并发从 `84/92` 扩至 **`164/180`**，`MTP2_real` 下单卡吞吐由 `1,995.1 / 2,143.2` 跃升至 **`3,209.0 / 3,399.6 tok/s/card`（`+60.8% / +58.6%`，4 卡达 `12,836.2 / 13,598.3`）**，`MTP3_ref` 下可达 **`3,889.1 / 4,101.5 tok/s/card`**。
 
+## 服务同口径回放与实测差距交叉验证（回应 [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7)）
+
+为避免将“纯设备上限（`ATLAS_950_486T_96G`）”与“工程压测服务表现（`425T 28C`）”混淆，新增 [data/service_aligned_replay.csv](data/service_aligned_replay.csv) 对 **Qwen4 单卡 (`TP1/DP1/EP1`)** 与 **Qwen3.8 四卡同拓扑 (`TP2/DP2/EP4`)** 的 `P1/P2/P3/D1/D2` 同口径分列三种视角（含 M/D/1 泊松服务排队均值与 `p99`、真实驻留并发 `resident_conc` 与单 DP 批量 `b_per_dp`）：
+
+| 模型 | 卡数 | 拓扑 | 场景 | 评估模式 | 硬件口径 | 并发 (驻留 / 上限 / DP) | 设备与服务时延 (ms) | 单卡吞吐 (tok/s/卡) |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- |
+| Qwen4 | 1 | TP1/DP1/EP1 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=381.93 (Pois均值=2000.0, p99=5993.27) | new=42897.5 / pois=38138.1 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P1 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 1 (max 1, dp=1) | TTFT=819.0 (Pois均值=2000.0, p99=7183.27) | new=20004.9 / pois=14372.1 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P1 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 1 (max 1, dp=1) | TTFT=630.0 (Pois均值=2000.0, p99=6747.2) | new=26006.3 / pois=20924.3 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=3180.41 (Pois均值=14999.95, p99=45394.24) | new=41212.4 / pois=36053.4 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P2 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 1 (max 1, dp=1) | TTFT=7760.0 (Pois均值=15000.0, p99=45652.34) | new=16890.7 / pois=10670.6 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P2 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 1 (max 1, dp=1) | TTFT=5969.23 (Pois均值=14999.99, p99=53376.7) | new=21957.9 / pois=16043.7 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=333.78 (Pois均值=6999.91, p99=11259.81) | new=39268.4 / pois=38621.1 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=667.72 (Pois均值=2000.0, p99=6934.46) | new=12268.6 / pois=9678.3 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 2 (max 2, dp=1) | TTFT=807.4 (Pois均值=2000.0, p99=7153.41) | new=10146.1 / pois=7353.3 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 2 (max 2, dp=1) | TTFT=621.08 (Pois均值=1999.99, p99=6692.75) | new=13190.0 / pois=10653.3 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=5487.26 (Pois均值=14999.96, p99=52597.03) | new=11943.3 / pois=9089.2 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 2 (max 2, dp=1) | TTFT=7600.0 (Pois均值=14999.98, p99=46820.17) | new=8623.2 / pois=5509.2 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 2 (max 2, dp=1) | TTFT=5846.15 (Pois均值=14999.97, p99=53301.71) | new=11210.1 / pois=8278.1 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=569.57 (Pois均值=6999.94, p99=15066.84) | new=11506.1 / pois=10884.2 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D1 | device_limit_486t_32c_kv090 | ATLAS_950_486T_96G (32C) | 141 (max 141, dp=141) | step=29.8 / TPOT=11.64 | out=12118.1 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D1 | same_conc_425t_28c_raw_b102 | A5_425T_28C (measured) | 102 (max 128, dp=102) | step=47.9 / TPOT=18.7 | out=5453.5 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D1 | same_conc_486t_1p3x_b102 | 425T_28C x1.30 -> 486T_ref | 102 (max 128, dp=102) | step=36.85 / TPOT=14.39 | out=7089.5 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D1 | same_conc_486t_32c_limit_b102 | ATLAS_950_486T_96G (32C) | 102 (max 128, dp=102) | step=25.19 / TPOT=9.84 | out=10370.4 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D2 | device_limit_486t_32c_kv090 | ATLAS_950_486T_96G (32C) | 32 (max 32, dp=32) | step=19.33 / TPOT=7.75 | out=4127.9 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D2 | same_conc_425t_28c_raw_b34 | A5_425T_28C (measured) | 34 (max 34, dp=34) | step=29.7 / TPOT=11.91 | out=2855.1 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D2 | same_conc_486t_1p3x_b34 | 425T_28C x1.30 -> 486T_ref | 34 (max 34, dp=34) | step=22.85 / TPOT=9.16 | out=3711.6 |
+| Qwen4 | 1 | TP1/DP1/EP1 | D2 | same_conc_486t_32c_limit_b34 | ATLAS_950_486T_96G (32C) | 34 (max 34, dp=34) | step=19.56 / TPOT=7.84 | out=4336.0 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D1 | device_limit_486t_32c_kv090 | ATLAS_950_486T_96G (32C) | 308 (max 308, dp=154) | step=43.3 / TPOT=17.94 | out=4291.0 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D1 | same_conc_425t_28c_raw_b160 | A5_425T_28C (measured) | 160 (max 160, dp=80) | step=47.4 / TPOT=19.64 | out=2036.3 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D1 | same_conc_486t_1p3x_b160 | 425T_28C x1.30 -> 486T_ref | 160 (max 160, dp=80) | step=36.46 / TPOT=15.11 | out=2647.2 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D1 | same_conc_486t_32c_limit_b160 | ATLAS_950_486T_96G (32C) | 160 (max 160, dp=80) | step=30.8 / TPOT=12.76 | out=3134.0 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | device_limit_486t_32c_kv090 | ATLAS_950_486T_96G (32C) | 84 (max 84, dp=42) | step=26.88 / TPOT=11.96 | out=1755.5 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_425t_28c_raw_b78 | A5_425T_28C (measured) | 78 (max 84, dp=39) | step=36.03 / TPOT=16.03 | out=1216.1 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_486t_1p3x_b78 | 425T_28C x1.30 -> 486T_ref | 78 (max 84, dp=39) | step=27.72 / TPOT=12.34 | out=1580.9 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_486t_32c_limit_b78 | ATLAS_950_486T_96G (32C) | 78 (max 84, dp=39) | step=26.63 / TPOT=11.85 | out=1645.4 |
+
+### 为什么两个模型各场景差距不同（Qwen4 P3 最大 vs Qwen3.8 P1 反向）？
+1. **Qwen4 `P3 (128K, 90% 前缀命中)` 差距最大（设备极限 `TTFT = 333.78 ms / newTPS = 39,268.4`）**：
+   - 仿真器仅计算命中后新增 `13,107` token（`2` 个 `8K` chunk）的纯 NPU 前向执行时间，未包含在线服务中必须串行触发的前缀哈希查找、KV 连接器跨层拉取校验（`AscendStoreConnector` / `MooncakeConnectorV2`），以及早期 `425T` 算子下 `128K QSA + IndexScore` 在 `117,965` 历史 KV 读取上的未融合额外开销；这些固定与历史读取耗时**全部摊销在仅 `13.1K` 个新 token 上**，导致相对吞吐分母缩水最显著。
+   - 同时加入 M/D/1 泊松排队（`SLA = 7,000 ms`）后，即使单卡零额外主机开销，服务侧 **`p99 TTFT` 也会拉长到 `11,259.8 ms`**（对比单机执行 `333.78 ms`）。
+2. **`Qwen3.8 P1 (16K, TP2/DP2/EP4, ctx=0)` 反向偏差 (`-6.68%`) 的交叉验证**：
+   - 在 [anchor_3tier_comparison.csv](data/anchor_3tier_comparison.csv) 中，`Q38_P1_c0` 的 `425T×1.30 = 310.54 ms (13,190.0 tok/s/卡)` **快于** `486T` 原生仿真的 `332.78 ms (12,268.6 tok/s/卡)`；拆分算子桶可见 `TP2/DP2/EP4` 下 `COMM_EP (50.71 ms) + COMM_TP (50.63 ms) = 101.34 ms (30.5%)` 在 TensorCast 中按串行非重叠计费，对 `8K` 短上下文 chunk 的片间通信估算略偏保守。
+   - 当上下文拉长至 `128K`（`Q38_P2_c115K`）后，未融合的 `QSA/IndexScore` 计算/访存耗时占主导，`486T` 极限重新拉开 `+4.07%` 正向优化空间，从正反两面交叉验证了通信模型与计算 Roofline 的边界。
+
 ## 目录结构与文件导航
 
 | 路径 | 说明 |

@@ -4,7 +4,7 @@
 
 | 模型 | 先看结果 | 复核数据 |
 |---|---|---|
-| **Ascend A5 极限性能仿真 (2026-12-18, 486T 32C C8/C4)** | [方法修正与核心结论](A5-C8-C4-Calibration/README.md) · [完整 Roofline 与评测报告](A5-C8-C4-Calibration/CALIBRATION_AND_C8_C4_REPORT.md) | [三档锚点对照表](A5-C8-C4-Calibration/data/anchor_3tier_comparison.csv) · [30 组算子 Roofline 审计](A5-C8-C4-Calibration/data/operator_roofline_audit.csv) · [同并发 5 点核查](A5-C8-C4-Calibration/data/same_concurrency_check.csv) · [全部新版数据 CSV](A5-C8-C4-Calibration/data/) · [源码补丁与脚本](A5-C8-C4-Calibration/patches/) |
+| **Ascend A5 极限性能仿真 (2026-12-18, 486T 32C C8/C4)** | [方法修正与核心结论](A5-C8-C4-Calibration/README.md) · [完整 Roofline 与评测报告](A5-C8-C4-Calibration/CALIBRATION_AND_C8_C4_REPORT.md) | [三档锚点对照表](A5-C8-C4-Calibration/data/anchor_3tier_comparison.csv) · [服务同口径回放](A5-C8-C4-Calibration/data/service_aligned_replay.csv) · [30 组算子 Roofline 审计](A5-C8-C4-Calibration/data/operator_roofline_audit.csv) · [同并发 5 点核查](A5-C8-C4-Calibration/data/same_concurrency_check.csv) · [全部新版数据 CSV](A5-C8-C4-Calibration/data/) · [源码补丁与脚本](A5-C8-C4-Calibration/patches/) |
 | Qwen3.8-Flash-Next | [四卡、单机 8 卡与双机 16 卡对比](Qwen3.8-flash-next/README.md#最终结果) · [全部 98 组结果](Qwen3.8-flash-next/results.md) | [逐层 MFU、MBU 和 Top 15](Qwen3.8-flash-next/layers/README.md) · [原始命令、日志与轨迹](Qwen3.8-flash-next/raw/pytorch210-and-audit.tar.gz) · [MoE 融合复核](Qwen3.8-flash-next/moe-fusion-audit.md) |
 | Qwen4-35B-A3B | [部署仿真与逐层报告](Qwen4-35b-a3b-Simulation/deployment/README.md) · [历史基线（含 H200 和 A3 单 die）](Qwen4-35b-a3b-Simulation/性能仿真.md) | [回放方法与假设](Qwen4-35b-a3b-Simulation/deployment/replay/README.md) · [950 历史压测与留出验证](Qwen4-35b-a3b-Simulation/deployment/replay/fit_cases.csv) · [逐层附件](Qwen4-35b-a3b-Simulation/deployment/layers/) |
 
@@ -24,6 +24,7 @@
 - **486T 32C 极限性能 C8 vs C4 核心结论**（`TPOT < 20 ms`，`MTP2_real`）：
   - **Qwen4-35B-A3B（单卡 `TP1/DP1/EP1`）**：D1（`16K+1K`）在 `kv_limit`（`u=0.90/0.95`）下，`C8_std` 极限并发 `141 / 153`、吞吐 `12,118.1 / 12,554.7 tok/s`（放开显存纯算力 20ms 极限 `b=320 / 16,115.1`），`C4_std` 释放在 KV 限制下的并发至 `184 / 200`、吞吐达 **`12,805.7 / 13,211.7 tok/s`**（对齐 `acc=2.50` 达 `13,367.1 / 13,790.9`）；**D2（`128K+1K`）** 下 `C4_std` 将 KV 并发从 `32 / 35`（`4,127.9 / 4,417.7`）扩至 **`56 / 61`、吞吐达 `5,841.8 / 6,149.9 tok/s（+41.5% / +39.2%`；对齐 `2.50` 达 `6,097.9 / 6,419.6`）**。
   - **Qwen3.8-Flash-Next（4 卡最优 `TP1/DP4/EP4`）**：D1 `kv_limit (0.90)` 下 `C8_std` 为 `5,657.4/card`（`MTP3_ref 3.1` 为 `6,238.3/card`，纯算力 20ms 极限 `7,765.8/card`），`C4_std` 达 `6,632.8/card`（`MTP3_ref 3.1` 为 `7,192.4/card`）；**D2（`128K+1K`）** 下 `C4_std` 将并发从 `84 / 92` 扩至 **`164 / 180`**，`MTP2_real` 单卡吞吐 **`3,209.0 / 3,399.6 tok/s/card`（4 卡 `12,836.2 / 13,598.3`，相比 C8 `+60.8% / +58.6%`）**，`MTP3_ref` 可达 **`3,889.1 / 4,101.5 tok/s/card`**。
+- **联合配比与服务同口径回放（回应 [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7)）**：修正 [joint_pd_summary.csv](A5-C8-C4-Calibration/data/joint_pd_summary.csv) `cont_max_out_tps_card` 输出长度单位并补充 **`P3+D2 (128K, 90% 命中)`** 及 **Qwen3.8 同拓扑 `TP2/DP2/EP4`** 配对（共 153 行，全部满足连续上限 ≥ 最优整数比 ≥ 1P1D）；另增 [service_aligned_replay.csv](A5-C8-C4-Calibration/data/service_aligned_replay.csv)（含设备执行 vs 泊松排队服务 TTFT、`max_bench_conc` vs 实际驻留并发与 DP 批量，及 Qwen4 P3 / Qwen3.8 P1 差距来源交叉验证）。
 
 ## 仿真场景与指标
 

@@ -4,25 +4,26 @@
 
 | 模型 | 先看结果 | 复核数据 |
 |---|---|---|
-| **Ascend A5 实测校准 (2026-12-17, C8/C4)** | [校准说明与核心结论](A5-C8-C4-Calibration/README.md) · [完整评测报告](A5-C8-C4-Calibration/CALIBRATION_AND_C8_C4_REPORT.md) | [9 锚点实测误差表](A5-C8-C4-Calibration/data/validation_anchors.csv) · [全部新版数据 CSV](A5-C8-C4-Calibration/data/) · [源码补丁与脚本](A5-C8-C4-Calibration/patches/) |
+| **Ascend A5 极限性能仿真 (2026-12-18, 486T 32C C8/C4)** | [方法修正与核心结论](A5-C8-C4-Calibration/README.md) · [完整 Roofline 与评测报告](A5-C8-C4-Calibration/CALIBRATION_AND_C8_C4_REPORT.md) | [三档锚点对照表](A5-C8-C4-Calibration/data/anchor_3tier_comparison.csv) · [30 组算子 Roofline 审计](A5-C8-C4-Calibration/data/operator_roofline_audit.csv) · [同并发 5 点核查](A5-C8-C4-Calibration/data/same_concurrency_check.csv) · [全部新版数据 CSV](A5-C8-C4-Calibration/data/) · [源码补丁与脚本](A5-C8-C4-Calibration/patches/) |
 | Qwen3.8-Flash-Next | [四卡、单机 8 卡与双机 16 卡对比](Qwen3.8-flash-next/README.md#最终结果) · [全部 98 组结果](Qwen3.8-flash-next/results.md) | [逐层 MFU、MBU 和 Top 15](Qwen3.8-flash-next/layers/README.md) · [原始命令、日志与轨迹](Qwen3.8-flash-next/raw/pytorch210-and-audit.tar.gz) · [MoE 融合复核](Qwen3.8-flash-next/moe-fusion-audit.md) |
 | Qwen4-35B-A3B | [部署仿真与逐层报告](Qwen4-35b-a3b-Simulation/deployment/README.md) · [历史基线（含 H200 和 A3 单 die）](Qwen4-35b-a3b-Simulation/性能仿真.md) | [回放方法与假设](Qwen4-35b-a3b-Simulation/deployment/replay/README.md) · [950 历史压测与留出验证](Qwen4-35b-a3b-Simulation/deployment/replay/fit_cases.csv) · [逐层附件](Qwen4-35b-a3b-Simulation/deployment/layers/) |
 
 - [本地复算](#本地复算)只需 Python 3.9 及以上版本的标准库和 CPU，无需 GPU、NPU 或模型权重。
 - [重新仿真](#重新仿真)适用于更换硬件、模型或并行策略，需要另行准备 msModeling 和模型配置。
 
-## 2026-12-17 Ascend A5 实测校准与 C8/C4 新版数据
+## 2026-12-18 Ascend A5 486T 32C 极限性能仿真与 425T (`×1.30`) 对照 (C8 / C4)
 
-基于 3 份 Ascend PyTorch Profiler 实测轨迹与线上 vLLM 日志，对 `Qwen4-35B-A3B` 与 `Qwen3.8-Flash-Next` 在 Ascend A5（`ATLAS_950_486T_96G`）上的仿真模型进行了源码级与物理参数校准，并重跑了 **`C8 (W4A8C8)` / `C4 (W4A4C4)`** 全量数据（详见 [A5-C8-C4-Calibration/README.md](A5-C8-C4-Calibration/README.md)）。
+围绕 [Issue #6](https://github.com/Karryking3/Qwen_Simulation/issues/6) 对齐仿真目标：**以 `ATLAS_950_486T_96G`（`486T 32 核`）硬件与算法极限性能为主体**，不再用早期 `425T 28 核` 工程样机 trace 中的软件低效去全局覆盖仿真估算器（详情与全量表格见 [A5-C8-C4-Calibration/README.md](A5-C8-C4-Calibration/README.md) 与 [`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `0c34c3bb`）。
 
-- **校准了什么**：
-  1. **结构性 Bug 修复**：补全 `qwen4_exp` / `qwen4_moe` 的 `cache_position` 与 GDN KV 排除列表，修复 Decode 误走 `chunk` 及 MTP3 展平导致 GDN 状态数 3 倍放大的问题；补充 PLE DDR lookup 算子、QSA MXFP8 (`1.03125 B`) / MXFP4 (`0.53125 B`) KV 字节率、QSA Indexer 4-Head TP 复制与 +1 MTP Prefill 层开销。
-  2. **物理算子与通信效率校准**：在 [a5_qwen4_calibration.py](A5-C8-C4-Calibration/patches/a5_qwen4_calibration.py) 中标定 PLE DDR、QSA GBSA/Indexer、GDN Recurrent/Chunk、HC、MoE GMM SwiGLU、BF16 vs MXFP Linear 及 4 卡 EP4 AllToAll（`16 us + 135 GB/s`）物理模型。
-  3. **真实服务与 HBM 池化对齐**：对齐 ModelSlim 混合精度（[calib_quant.py](A5-C8-C4-Calibration/scripts/calib_quant.py)）、MTP2 实测接受率及 `vllm-ascend` `Qwen4KVCacheLayout`（[cache_slab.py](A5-C8-C4-Calibration/scripts/cache_slab.py)）。
-- **校准精度**：9 组实测 Profiling 锚点误差由未校准前的 **`-14.61% ~ -54.66%`** 全部收敛至 **`-4.82% ~ +4.60%`** 以内（[validation_anchors.csv](A5-C8-C4-Calibration/data/validation_anchors.csv)）。
-- **新版 C8 vs C4 核心结论**（`TPOT <= 20 ms`, `MTP2_real`）：
-  - **Qwen4-35B-A3B（单卡 `TP1/DP1/EP1`）**：D1（`16K+1K`）下 `C8_std` 为 `5,643.1 tok/s`，`C4_std` 达 `5,999.8 tok/s`（对齐接受率 `2.50` 可达 `6,556.1 tok/s`）；**D2（`128K+1K`）** 下 `C4_std` 将并发从 `32/35`（C8，`2,856.2/3,016.3 tok/s`）释放到 `56/61`，吞吐跃升至 **`4,110.9 / 4,290.2 tok/s`（`+43.9% / +42.2%`）**。
-  - **Qwen3.8-Flash-Next（4 卡 `TP1/DP4/EP4`）**：D1 上 `C8_std` 为 `2,292.0/card`、`C4_std` 为 `2,442.7/card`；**D2（`128K+1K`）** 上 `C4_std` 凭翻倍 KV 容量（`164/180` vs `84/92` 路）达 **`2,153.8 / 2,266.5 tok/s/card`（4 卡 `8,615.0 / 9,066.1`，相比 C8 `+58.7% / +56.8%`）**。
+- **改了什么**：
+  1. **移除全部全局 `@register_op_estimator` 效率 override**：同步上游 `Ascend/msmodeling`（`95a2563e`，含 `#802`、`#1347`）及多分支更新后，恢复原生 `ATLAS_950_486T_96G` 理论极限建模；早期 `425T 28C` 实测轨迹仅按 **`×1.30`**（时延 `÷1.30`、吞吐 `×1.30`）折算作参考，并由独立模块 [a5_qwen_calibration.py](A5-C8-C4-Calibration/patches/a5_qwen_calibration.py) 输出 30 组逐算子 Roofline 下界审计。
+  2. **仅保留结构性/载荷与口径修复**：`qwen4_exp` / `qwen4_moe` GDN KV 排除与 `cache_position` 修复、`#802` QSA Indexer 无条件 4-Head TP 复制、QSA MXFP8 (`1.03125 B`) / MXFP4 (`0.53125 B`) KV 字节率、PLE DDR lookup（`1.03125 B/elem`）、+1 MTP Prefill 层，以及 **`Qwen3.8 MTP3_ref` 有效接受长度修正为 `3.1`（`1 + 2.1`）**。
+- **三档锚点与算子 Roofline 核心发现**（[anchor_3tier_comparison.csv](A5-C8-C4-Calibration/data/anchor_3tier_comparison.csv) · [operator_roofline_audit.csv](A5-C8-C4-Calibration/data/operator_roofline_audit.csv)）：
+  - 在 `Q4_D1_b102` 上，`425T 28C` 实测 `47.90 ms -> ×1.30 = 36.85 ms (7,089.5 tok/s)`，而 `486T 32C` 原生极限为 **`25.57 ms`（`+44.1%` 优化空间，5 点同并发复核 `10,370.4 tok/s`）**；5 组同并发 5 点积分与中点偏差均为 **`+0.000%`**（[same_concurrency_check.csv](A5-C8-C4-Calibration/data/same_concurrency_check.csv)）。
+  - 矩阵乘主路径（`GMM1+GMM2`、`DenseLinear`）在 `425T` Prefill 已达 Roofline 的 `65%–74%`（`Q4` Decode 达 `107.3%` L2 辅助命中 / `Q38` `85.2%`），真正的软件优化空间集中在 `GDN`（`7.6%–19.2%`）、`IndexScore`（`8.1%–20.5%`）、`QSA`（`4.8%–27.8%`）和 `HC`（`1.1%–7.1%`）。
+- **486T 32C 极限性能 C8 vs C4 核心结论**（`TPOT < 20 ms`，`MTP2_real`）：
+  - **Qwen4-35B-A3B（单卡 `TP1/DP1/EP1`）**：D1（`16K+1K`）在 `kv_limit`（`u=0.90/0.95`）下，`C8_std` 极限并发 `141 / 153`、吞吐 `12,118.1 / 12,554.7 tok/s`（放开显存纯算力 20ms 极限 `b=320 / 16,115.1`），`C4_std` 释放在 KV 限制下的并发至 `184 / 200`、吞吐达 **`12,805.7 / 13,211.7 tok/s`**（对齐 `acc=2.50` 达 `13,367.1 / 13,790.9`）；**D2（`128K+1K`）** 下 `C4_std` 将 KV 并发从 `32 / 35`（`4,127.9 / 4,417.7`）扩至 **`56 / 61`、吞吐达 `5,841.8 / 6,149.9 tok/s（+41.5% / +39.2%`；对齐 `2.50` 达 `6,097.9 / 6,419.6`）**。
+  - **Qwen3.8-Flash-Next（4 卡最优 `TP1/DP4/EP4`）**：D1 `kv_limit (0.90)` 下 `C8_std` 为 `5,657.4/card`（`MTP3_ref 3.1` 为 `6,238.3/card`，纯算力 20ms 极限 `7,765.8/card`），`C4_std` 达 `6,632.8/card`（`MTP3_ref 3.1` 为 `7,192.4/card`）；**D2（`128K+1K`）** 下 `C4_std` 将并发从 `84 / 92` 扩至 **`164 / 180`**，`MTP2_real` 单卡吞吐 **`3,209.0 / 3,399.6 tok/s/card`（4 卡 `12,836.2 / 13,598.3`，相比 C8 `+60.8% / +58.6%`）**，`MTP3_ref` 可达 **`3,889.1 / 4,101.5 tok/s/card`**。
 
 ## 仿真场景与指标
 

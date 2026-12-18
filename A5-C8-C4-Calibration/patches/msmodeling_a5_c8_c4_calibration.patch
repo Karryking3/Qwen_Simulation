@@ -1,8 +1,150 @@
+diff --git a/cli/registry/modules/text_generate.py b/cli/registry/modules/text_generate.py
+index caabc039..b4d282ff 100644
+--- a/cli/registry/modules/text_generate.py
++++ b/cli/registry/modules/text_generate.py
+@@ -246,6 +246,16 @@ EP_SIZE = Param(
+     cli_help="Expert parallel size. [default: 1]",
+ )
+ 
++PCP_SIZE = Param(
++    name="pcp-size",
++    data_type="integer",
++    default=1,
++    min=1,
++    group="Parallelism",
++    cli_metavar="<N>",
++    cli_help="Prefill context parallel size for Qwen3.8-Flash-Next. Uses separate devices.",
++)
++
+ DCP_SIZE = Param(
+     name="dcp-size",
+     data_type="integer",
+diff --git a/pyproject.toml b/pyproject.toml
+index db864844..60f8c74e 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -42,7 +42,11 @@ dependencies = [
+     "strenum>=0.4.15",
+     "torch>=2.8,<=2.10",
+     "torchvision>=0.23.0",
+-    "transformers>=5.16.0,<5.17.0",
++    # qwen4_moe (official Qwen4) support ships in transformers 5.26, which
++    # requires Python >=3.11; Python 3.10 environments stay on 5.16 and lose
++    # only the qwen4_moe profile (qwen4_exp / Qwen3.8 works on both).
++    "transformers>=5.16.0,<5.17.0; python_version<'3.11'",
++    "transformers>=5.26.0,<5.27.0; python_version>='3.11'",
+     "tomlkit>=0.13",
+     "uvicorn>=0.30",
+ ]
+diff --git a/tensor_cast/compilation/passes/sequence_parallel_pass.py b/tensor_cast/compilation/passes/sequence_parallel_pass.py
+index b5e43ebc..bd9ea007 100644
+--- a/tensor_cast/compilation/passes/sequence_parallel_pass.py
++++ b/tensor_cast/compilation/passes/sequence_parallel_pass.py
+@@ -1443,6 +1443,44 @@ class MoeLocalTokenRewriter:
+ # ===================================================================
+ 
+ 
++class CommSplitRewriter:
++    """Split residual all_reduces into reduce_scatter + all_gather pairs.
++
++    Fallback for decoder models whose residual chain is unfused (plain
++    ``aten.add`` + ``rms_norm`` instead of ``add_rms_norm2``), so the P1/P2/P3
++    local-token rewrites cannot anchor on the graph. The real deployment
++    (FlashComm style) decomposes the row-parallel o_proj reduction into a
++    reduce_scatter plus an all_gather; emitting the same decomposition keeps
++    the simulated op mix comparable with measured traces without changing the
++    token domain (RS+AG is shape-transparent, so every downstream consumer is
++    unaffected).
++
++    Billing note: the ring all_reduce model charges ``2*(N-1)/N*S + 2*latency``,
++    exactly the sum of one reduce_scatter and one all_gather, so this rewrite
++    is billing-neutral by construction.
++    """
++
++    def apply(self, graph):
++        count = 0
++        for node in list(graph.nodes):
++            if node.op != "call_function" or node.target is not _ALL_REDUCE:
++                continue
++            if len(node.args) < 3 or not _is_comm_shardable(node):
++                continue
++            rank, rank_group = node.args[1], node.args[2]
++            dim = _shard_dim(node.args[0])
++            with graph.inserting_after(node):
++                rs = graph.call_function(_REDUCE_SCATTER, (node.args[0], dim, rank, rank_group))
++            with graph.inserting_after(rs):
++                ag = graph.call_function(_ALL_GATHER, (rs, dim, rank, rank_group))
++            for user in list(node.users):
++                if user is not rs:
++                    user.replace_input_with(node, ag)
++            graph.erase_node(node)
++            count += 1
++        return count
++
++
+ class SequenceParallelPass(TensorCastGraphModulePass):
+     """Sequence-parallel pass with ordered P1/P2/P3 rewrites."""
+ 
+@@ -1451,6 +1489,7 @@ class SequenceParallelPass(TensorCastGraphModulePass):
+         self._p2_rewriter = Pattern2Rewriter()
+         self._p3_rewriter = Pattern3Rewriter()
+         self._moe_rewriter = MoeLocalTokenRewriter()
++        self._comm_split = CommSplitRewriter()
+ 
+     def __call__(self, gm):
+         if not config.compilation.passes.enable_sequence_parallel:
+@@ -1471,10 +1510,19 @@ class SequenceParallelPass(TensorCastGraphModulePass):
+         p2 = self._p2_rewriter.apply(graph)
+         p3 = self._p3_rewriter.apply(graph)
+         moe = self._moe_rewriter.apply(graph)
+-        logger.debug("SP ordered rewrites: %d P1, %d P2, %d MoE matches", p1, p2, moe)
+-        logger.debug("SP ordered rewrites: %d P3 matches", p3)
++        # Comm split runs last: it only handles all_reduces the local-token
++        # rewrites above could not convert (unfused residual chains).
++        split = self._comm_split.apply(graph)
++        logger.debug(
++            "SP ordered rewrites: %d P1, %d P2, %d MoE, %d P3, %d comm-split matches",
++            p1,
++            p2,
++            moe,
++            p3,
++            split,
++        )
+ 
+-        if p1 == 0 and p2 == 0 and p3 == 0 and moe == 0:
++        if p1 == 0 and p2 == 0 and p3 == 0 and moe == 0 and split == 0:
+             return gm
+ 
+         gm.graph.eliminate_dead_code()
 diff --git a/tensor_cast/core/input_generator.py b/tensor_cast/core/input_generator.py
-index 16753a62..99f9ccb4 100644
+index 16753a62..f90fafd2 100644
 --- a/tensor_cast/core/input_generator.py
 +++ b/tensor_cast/core/input_generator.py
-@@ -432,6 +432,10 @@ def generate_inputs(model, requests: list[RequestInfo], block_size: int = 128):
+@@ -268,6 +268,12 @@ def generate_inputs(model, requests: list[RequestInfo], block_size: int = 128):
+     # approximation (RFC 3.4.5). Fold still clamps acceptance to B for DSpark.
+     dflash_spec_tokens = max(draft_block - 1, 0)
+     parallel_config = model_config.parallel_config
++    pcp = getattr(parallel_config, "prefill_context_parallel_size", 1)
++    global_query_len = query_len
++    if pcp > 1:
++        if model_config.hf_config.model_type != "qwen4_exp" or is_decode or image_kwargs:
++            raise ValueError("PCP supports Qwen3.8-Flash-Next text prefill only")
++        query_len = (query_len + pcp - 1) // pcp
+     batch_size = (concurrency + parallel_config.data_parallel_size - 1) // parallel_config.data_parallel_size
+ 
+     # PCP head-tail (DualChunkSwap): each rank processes ~L/PCP tokens during prefill.
+@@ -336,6 +342,10 @@ def generate_inputs(model, requests: list[RequestInfo], block_size: int = 128):
+         **pcp_metadata,
+     )
+ 
++    if pcp > 1:
++        attn_meta.pcp_slot_mapping = slot_mapping.new_empty(batch_size * global_query_len)
++        attn_meta.pcp_positions = slot_mapping.new_empty((batch_size * query_len, 3))
++
+     # The total number of new tokens to be processed in this batch, concatenated.
+     # Note: Padding for TP/EP alignment has been moved to MoE layers
+     # (see FusedMoETensorCast.forward() and ParallelMoELayer.forward())
+@@ -432,6 +442,10 @@ def generate_inputs(model, requests: list[RequestInfo], block_size: int = 128):
          "qwen3_5",
          "qwen3_5_moe",
          "qwen3_5_moe_text",
@@ -13,7 +155,7 @@ index 16753a62..99f9ccb4 100644
      ):
          cache_position = torch.arange(context_length, context_length + num_tokens, dtype=torch.long, device="cpu")
          cache_position.tensor_cast_query_lens = tuple(query_len for _ in range(batch_size))
-@@ -1515,7 +1519,7 @@ def kv_cache_excluded_layer_indices(model) -> set[int]:
+@@ -1515,7 +1529,7 @@ def kv_cache_excluded_layer_indices(model) -> set[int]:
          "model_type",
          None,
      )
@@ -22,7 +164,7 @@ index 16753a62..99f9ccb4 100644
          layer_types = getattr(getattr(model, "text_config", None), "layer_types", None)
          if not isinstance(layer_types, list):
              return set()
-@@ -2708,6 +2712,10 @@ def generate_inputs_varlen(model, requests: list[RequestInfo], block_size):
+@@ -2708,6 +2722,10 @@ def generate_inputs_varlen(model, requests: list[RequestInfo], block_size):
          "qwen3_5",
          "qwen3_5_moe",
          "qwen3_5_moe_text",
@@ -33,6 +175,475 @@ index 16753a62..99f9ccb4 100644
      ):
          cache_positions = []
          first_context_length = 0
+diff --git a/tensor_cast/core/user_config.py b/tensor_cast/core/user_config.py
+index 947fee38..fe8c62e6 100644
+--- a/tensor_cast/core/user_config.py
++++ b/tensor_cast/core/user_config.py
+@@ -164,6 +164,7 @@ class UserInputConfig:
+     ep_size: int = 1
+     moe_dp_size: int = 1
+     moe_tp_size: Optional[int] = None
++    pcp_size: int = 1
+     dcp_size: int = 1
+     """Decode Context Parallel size. Reuses TP devices (must divide ``tp_size``);
+     slices the KV cache along the sequence dimension during decode."""
+diff --git a/tensor_cast/device.py b/tensor_cast/device.py
+index 64063e88..317da082 100644
+--- a/tensor_cast/device.py
++++ b/tensor_cast/device.py
+@@ -875,3 +875,72 @@ class A5:
+         comm_grid=Interconnect.POD_1K,
+         static_cost=STATIC_COST,
+     )
++
++
++class NVIDIA:
++    # Optional NVIDIA H200 SXM profile. Public dense (non-sparsity) peaks are
++    # from the NVIDIA H200 datasheet; efficiencies, static cost, NVLink
++    # direction bandwidth, and host-link values still need calibration.
++    STATIC_COST = StaticCost(mma_op_cost_s=5 * 1e-6, gp_op_cost_s=2 * 1e-6, comm_op_cost_s=10 * 1e-6)
++
++    INTERCONNECT_NVLINK_IB = CommGrid(
++        # 0: InfiniBand between nodes, 1: NVLink within a node
++        grid=torch.arange(128 * 8).reshape(128, 8),  # up to 1024 devices
++        topologies={
++            0: InterconnectTopology(bandwidth_bytes_ps=50 * 1e9, latency_s=1.0 * 1e-6, comm_efficiency=0.7),
++            1: InterconnectTopology(bandwidth_bytes_ps=450 * 1e9, latency_s=1.0 * 1e-6, comm_efficiency=0.7),
++        },
++    )
++
++    H200_989T_141G = DeviceProfile(
++        name="NVIDIA_H200_989T_141G",
++        vendor="NVIDIA",
++        mma_ops={
++            torch.float32: 495 * 1e12,
++            torch.bfloat16: 989.5 * 1e12,
++            torch.half: 989.5 * 1e12,
++            torch.int8: 1979.0 * 1e12,
++            DTYPE_FP8: 1979.0 * 1e12,
++        },
++        gp_ops={
++            torch.float32: 67.0 * 1e12,
++            torch.bfloat16: 134 * 1e12,
++            torch.half: 134 * 1e12,
++        },
++        memory_size_bytes=141 * (1024**3),
++        memory_bandwidth_bytes_ps=4.8 * 1e12,
++        compute_efficiency=0.7,
++        memory_efficiency=0.75,
++        host_bandwidth_bytes_ps=64 * 1e9,
++        host_latency_s=5e-6,
++        host_transfer_efficiency=0.8,
++        comm_grid=INTERCONNECT_NVLINK_IB,
++        static_cost=STATIC_COST,
++    )
++
++    H20_148T_96G = DeviceProfile(
++        name="NVIDIA_H20_148T_96G",
++        vendor="NVIDIA",
++        mma_ops={
++            torch.float32: 74 * 1e12,
++            torch.bfloat16: 148 * 1e12,
++            torch.half: 148 * 1e12,
++            torch.int8: 296 * 1e12,
++            DTYPE_FP8: 296 * 1e12,
++            DTYPE_FP4: 296 * 1e12,
++        },
++        gp_ops={
++            torch.float32: 22 * 1e12,
++            torch.bfloat16: 44 * 1e12,
++            torch.half: 44 * 1e12,
++        },
++        memory_size_bytes=96 * (1024**3),
++        memory_bandwidth_bytes_ps=4.0 * 1e12,
++        compute_efficiency=0.8,
++        memory_efficiency=0.8,
++        host_bandwidth_bytes_ps=64 * 1e9,
++        host_latency_s=5e-6,
++        host_transfer_efficiency=0.8,
++        comm_grid=INTERCONNECT_NVLINK_IB,
++        static_cost=STATIC_COST,
++    )
+diff --git a/tensor_cast/layers/qwen4_exp_attention.py b/tensor_cast/layers/qwen4_exp_attention.py
+index 843b3778..ae964ff7 100644
+--- a/tensor_cast/layers/qwen4_exp_attention.py
++++ b/tensor_cast/layers/qwen4_exp_attention.py
+@@ -24,9 +24,10 @@ the MiniMax-M3 sparse-attention pattern:
+   1. q_proj (doubled width: per-head query+gate chunks), k_proj/v_proj,
+      official q/k RMSNorm, ``fused_rope`` (partial RoPE), cache write
+   2. wrapper-local fused indexer projection (all query heads + shared
+-     replicated KV head; TP-replicated, matching HF), indexer q RMSNorm,
+-     partial RoPE on indexer queries
+-  3. per-token raw indexer key write via ``siso_reshape_and_cache``
++     replicated KV head; TP-replicated, matching HF), fused indexer q RMSNorm +
++     partial RoPE (``qsa_indexer_q_norm_rope``)
++  3. indexer key cache write with in-flight block compression
++     (``qsa_indexer_k_pool_cache``)
+   4. ``qsa_indexer`` for compressed-block scoring and head-shared top-k
+   5. ``qsa_sparse_attention`` over the selected micro-blocks
+   6. sigmoid output gate and o_proj
+@@ -111,6 +112,42 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+             inner = inner._inner
+         return inner
+ 
++    def _live_index_qk_linear(self):
++        """Resolve the live fused indexer projection module.
++
++        ``__init__`` aliases ``indexer.index_qk_proj`` to the wrapper-local
++        per-rank ``index_qk_linear`` (one object, two references). The
++        quantization pass then replaces the *indexer attribute* with a
++        ``QuantLinearBase`` while ``self.index_qk_linear`` keeps pointing at
++        the stale plain ``nn.Linear`` (``named_modules`` dedupes shared module
++        objects, so the replacement lands on exactly one of the two names).
++        Always calling through the live module keeps the wrapper on the
++        quantized per-rank projection.
++        """
++        inner = self._unwrap()
++        indexer = getattr(inner, "indexer", None)
++        proj = getattr(indexer, "index_qk_proj", None) if indexer is not None else None
++        return proj if proj is not None else self.index_qk_linear
++
++    def _indexer_quantized(self) -> bool:
++        """True when the fused indexer projection was quantized (W4A8/W8A8).
++
++        The broad ``--quantize-linear-action`` pass replaces the projection
++        with a ``QuantLinearBase`` module; the real W4A8 runtime then
++        dispatches aclnnQuantLightningIndexerV2, whose score MMA runs on
++        INT8 inputs, so the qsa_indexer op must be billed at the INT8
++        compute rate. ``shard_model`` may additionally wrap the quantized
++        linear in a ``ParallelLinearBase`` (a ``ModelWrapperBase``), so
++        unwrap first.
++        """
++        from .quant_linear import QuantLinearBase
++        from .utils import ModelWrapperBase
++
++        module = self._live_index_qk_linear()
++        while isinstance(module, ModelWrapperBase):
++            module = module._inner
++        return isinstance(module, QuantLinearBase)
++
+     def forward(
+         self,
+         hidden_states: torch.Tensor,
+@@ -152,19 +189,21 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+         query_and_gate = inner.q_proj(hidden_states).view(*input_shape, -1, self.head_dim * 2)
+         query_states, gate = torch.chunk(query_and_gate, 2, dim=-1)
+         gate = gate.reshape(*input_shape, -1)
+-        query_states = inner.q_norm(query_states.view(hidden_shape)).transpose(1, 2)
+-        key_states = inner.k_norm(inner.k_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
+-        value_states = inner.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
++        query_states = query_states.view(hidden_shape)
++        key_states = inner.k_proj(hidden_states).view(hidden_shape)
++        value_states = inner.v_proj(hidden_states).view(hidden_shape)
+ 
+         if hidden_states.ndim == 3:
+-            actual_num_q_heads = query_states.shape[1]
+-            actual_num_kv_heads = key_states.shape[1]
++            actual_num_q_heads = query_states.shape[-2]
++            actual_num_kv_heads = key_states.shape[-2]
+         else:
+-            # Packed [tokens, hidden] input: after transpose(1, 2) the layout is
+-            # [tokens, head_dim, heads], so the head count is the LAST dim.
+-            actual_num_q_heads = query_states.shape[-1]
+-            actual_num_kv_heads = key_states.shape[-1]
++            # Packed [tokens, hidden] input: hidden_shape is
++            # [tokens, heads, head_dim], so the head count is dim -2.
++            actual_num_q_heads = query_states.shape[-2]
++            actual_num_kv_heads = key_states.shape[-2]
+ 
++        query_3d = query_states.reshape(num_tokens, actual_num_q_heads, self.head_dim)
++        key_3d = key_states.reshape(num_tokens, actual_num_kv_heads, self.head_dim)
+         if position_embeddings is not None:
+             cos, sin = position_embeddings
+             if cos.ndim == 3:
+@@ -174,26 +213,43 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+                 cos_flat = cos.reshape(num_tokens, -1)
+                 sin_flat = sin.reshape(num_tokens, -1)
+             cos_sin = torch.cat([cos_flat, sin_flat], dim=-1)
+-            query_3d = query_states.transpose(1, 2).reshape(num_tokens, actual_num_q_heads, self.head_dim)
+-            key_3d = key_states.transpose(1, 2).reshape(num_tokens, actual_num_kv_heads, self.head_dim)
+-            query_3d, key_3d = torch.ops.tensor_cast.fused_rope(query_3d, key_3d, cos_sin, self.rotary_dim, True)
+-            query_states = query_3d.reshape(*input_shape, actual_num_q_heads, self.head_dim).transpose(1, 2)
+-            key_states = key_3d.reshape(*input_shape, actual_num_kv_heads, self.head_dim).transpose(1, 2)
++            # Per-head q/k RMSNorm + partial RoPE in one pass, matching the
++            # real ``_qsa/split_qkv_rmsnorm_mrope`` fused kernel: separate
++            # norm/rope ops would charge two extra full-tensor round-trips.
++            query_3d, key_3d = torch.ops.tensor_cast.qsa_qk_norm_rope(
++                query_3d,
++                key_3d,
++                inner.q_norm.weight,
++                inner.k_norm.weight,
++                cos_sin,
++                rotary_dim=self.rotary_dim,
++                eps=float(
++                    getattr(inner.q_norm, "eps", None)
++                    or getattr(inner.q_norm, "variance_epsilon", None)
++                    or 1e-6
++                ),
++            )
+         else:
+-            query_3d = query_states.transpose(1, 2).reshape(num_tokens, actual_num_q_heads, self.head_dim)
+-            key_3d = key_states.transpose(1, 2).reshape(num_tokens, actual_num_kv_heads, self.head_dim)
+-        value_3d = value_states.transpose(1, 2).reshape(num_tokens, actual_num_kv_heads, self.head_dim)
++            query_3d = inner.q_norm(query_3d)
++            key_3d = inner.k_norm(key_3d)
++        value_3d = value_states.reshape(num_tokens, actual_num_kv_heads, self.head_dim)
+ 
+         kv_cache_by_layers = kwargs.get("kv_cache_by_layers", None)
+         kv_cache = kv_cache_by_layers.get(inner.layer_idx) if kv_cache_by_layers else None
++        pcp = getattr(self, "pcp_group", None)
++        write_slots = attention_meta.slot_mapping
++        if pcp is not None and pcp.world_size > 1:
++            write_slots = attention_meta.pcp_slot_mapping
++            kv = pcp.all_gather(torch.stack((key_3d, value_3d), dim=1), dim=0)
++            key_3d, value_3d = kv[:write_slots.numel()].unbind(dim=1)
+         if kv_cache is not None:
+-            key_flat = key_3d.reshape(num_tokens, -1)
+-            value_flat = value_3d.reshape(num_tokens, -1)
++            key_flat = key_3d.flatten(1)
++            value_flat = value_3d.flatten(1)
+             torch.ops.tensor_cast.reshape_and_cache(
+                 key_flat,
+                 value_flat,
+                 kv_cache,
+-                attention_meta.slot_mapping,
++                write_slots,
+             )
+ 
+         # Indexer path: fused qk projection -> q RMSNorm + partial RoPE for the
+@@ -201,12 +257,12 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+         # -- compression, k-norm and block-start RoPE happen inside the kernel
+         # exactly as in the official indexer.
+         idx_hidden_shape = (*input_shape, -1, self.indexer_head_dim)
+-        idx_qk = self.index_qk_linear(hidden_states)
++        idx_qk = self._live_index_qk_linear()(hidden_states)
+         idx_q_rows = self.num_indexer_heads * self.indexer_head_dim
+         idx_q = idx_qk[..., :idx_q_rows].view(*idx_hidden_shape)
+         idx_k = idx_qk[..., idx_q_rows:].view(*input_shape, -1, self.indexer_head_dim)
+-        idx_q = inner.indexer.q_layernorm(idx_q)
+ 
++        idx_cos_sin = None
+         if position_embeddings is not None:
+             cos, sin = position_embeddings
+             if cos.ndim == 3:
+@@ -216,17 +272,43 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+                 idx_cos = cos.reshape(num_tokens, -1)
+                 idx_sin = sin.reshape(num_tokens, -1)
+             idx_cos_sin = torch.cat([idx_cos, idx_sin], dim=-1)
+-            idx_q_3d = idx_q.reshape(num_tokens, self.num_indexer_heads, self.indexer_head_dim)
+-            idx_k_3d = idx_k.reshape(num_tokens, self.indexer_kv_heads, self.indexer_head_dim)
+-            idx_q_3d, _ = torch.ops.tensor_cast.fused_rope(idx_q_3d, idx_k_3d, idx_cos_sin, self.rotary_dim, True)
+-            idx_q = idx_q_3d.reshape(*input_shape, self.num_indexer_heads, self.indexer_head_dim)
++
++        if idx_cos_sin is not None:
++            # Fused indexer q norm + partial RoPE: the unfused path roped the
++            # indexer keys too and discarded the result, charging an extra
++            # full-tensor round-trip the real kernel never pays.
++            idx_q_eps = (
++                getattr(inner.indexer.q_layernorm, "eps", None)
++                or getattr(inner.indexer.q_layernorm, "variance_epsilon", None)
++                or 1e-6
++            )
++            idx_q = torch.ops.tensor_cast.qsa_indexer_q_norm_rope(
++                idx_q.reshape(num_tokens, self.num_indexer_heads, self.indexer_head_dim),
++                inner.indexer.q_layernorm.weight,
++                idx_cos_sin,
++                rotary_dim=self.rotary_dim,
++                eps=idx_q_eps,
++            ).reshape(*input_shape, self.num_indexer_heads, self.indexer_head_dim)
++        else:
++            idx_q = inner.indexer.q_layernorm(idx_q)
+         idx_q_flat = idx_q.reshape(num_tokens, self.num_indexer_heads, self.indexer_head_dim)
+         idx_k_flat = idx_k.reshape(num_tokens, -1)
+ 
+         indexer_cache_by_layers = kwargs.get("indexer_cache_by_layers", None)
+         indexer_cache = indexer_cache_by_layers.get(inner.layer_idx) if indexer_cache_by_layers else None
++        if pcp is not None and pcp.world_size > 1:
++            idx_k_flat = pcp.all_gather(idx_k_flat, dim=0)[:write_slots.numel()]
++            positions = pcp.all_gather(attention_meta.pcp_positions, dim=0)[:write_slots.numel()]
++            # Indexer compression consumes the absolute position rows alongside the raw keys.
++            position_cache = positions.new_empty((write_slots.numel(), positions.size(-1)))
++            torch.ops.tensor_cast.siso_reshape_and_cache(positions, position_cache, write_slots)
+         if indexer_cache is not None:
+-            torch.ops.tensor_cast.siso_reshape_and_cache(idx_k_flat, indexer_cache, attention_meta.slot_mapping)
++            # Real deployment compresses the raw per-token keys into block
++            # entries in flight (four-in-one pool write); billing the write as
++            # a raw per-token cache update misses that compression work.
++            torch.ops.tensor_cast.qsa_indexer_k_pool_cache(
++                idx_k_flat, indexer_cache, write_slots, compress_ratio=self.compress_ratio
++            )
+             index_keys = indexer_cache
+             indexer_page_size = int(indexer_cache.shape[1])
+         else:
+@@ -245,6 +327,7 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+             seq_lens_values=seq_lens_values,
+             query_lens_values=query_lens_values,
+             is_decode_values=is_decode_values,
++            quantized=self._indexer_quantized(),
+         )
+ 
+         query_flat = query_3d.reshape(num_tokens, -1)
+@@ -253,8 +336,8 @@ class Qwen4ExpQSAAttentionWrapper(torch.nn.Module):
+             value_cache_tensor = kv_cache[1]
+             kv_page_size = int(kv_cache.shape[1])
+         else:
+-            key_cache_tensor = key_3d.reshape(num_tokens, -1)
+-            value_cache_tensor = value_3d.reshape(num_tokens, -1)
++            key_cache_tensor = key_3d.flatten(1)
++            value_cache_tensor = value_3d.flatten(1)
+             kv_page_size = 1
+ 
+         out = torch.ops.tensor_cast.qsa_sparse_attention(
+diff --git a/tensor_cast/ops/linear_attention.py b/tensor_cast/ops/linear_attention.py
+index 6c0c7202..70c602df 100644
+--- a/tensor_cast/ops/linear_attention.py
++++ b/tensor_cast/ops/linear_attention.py
+@@ -65,9 +65,10 @@ def _(
+     a_log: torch.Tensor,
+     dt_bias: torch.Tensor,
+     num_v_heads: int,
++    keep_grouped_qk: bool = False,
+ ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+     batch_size, seq_len, _, head_k_dim = query.shape
+-    out_shape = (batch_size, seq_len, num_v_heads, head_k_dim)
++    out_shape = query.shape if keep_grouped_qk else (batch_size, seq_len, num_v_heads, head_k_dim)
+     query_out = torch.empty(out_shape, dtype=query.dtype, device=query.device)
+     key_out = torch.empty(out_shape, dtype=key.dtype, device=key.device)
+     beta = torch.empty((batch_size, seq_len, num_v_heads), dtype=b.dtype, device=b.device)
+@@ -131,7 +132,7 @@ def _(
+     initial_state: Optional[torch.Tensor] = None,
+ ) -> Tuple[torch.Tensor, torch.Tensor]:
+     del key, beta, g, chunk_size, state_read_passes, state_write_passes
+-    batch_size, seq_len, num_v_heads, _ = query.shape
++    batch_size, seq_len, num_v_heads, _ = value.shape
+     head_v_dim = value.shape[-1]
+     output = torch.empty(
+         (batch_size, seq_len, num_v_heads, head_v_dim),
+diff --git a/tensor_cast/ops/qsa_sparse_attention.py b/tensor_cast/ops/qsa_sparse_attention.py
+index 4b55a217..a4f75d4b 100644
+--- a/tensor_cast/ops/qsa_sparse_attention.py
++++ b/tensor_cast/ops/qsa_sparse_attention.py
+@@ -35,6 +35,7 @@ def _(
+     seq_lens_values: Optional[list[int]] = None,
+     query_lens_values: Optional[list[int]] = None,
+     is_decode_values: Optional[list[bool]] = None,
++    quantized: bool = False,
+ ) -> torch.Tensor:
+     """
+     QSA (Qwen Sparse Attention) micro-block indexer fused op.
+@@ -50,6 +51,14 @@ def _(
+     ``siso_reshape_and_cache``), and this op compresses visible tokens into
+     micro-blocks of ``compress_ratio`` before scoring. ``block_size`` is the
+     paged KV block size used to traverse the cache via ``block_table``.
++    Note: the real aclnnLightningIndexerV2 kernel is fed the *pre-pooled*
++    per-block entries (attention-gym ``k_compressed [B, T // c, D]``), so the
++    performance model charges ``B_n * D`` bytes, not raw per-token bytes.
++
++    ``quantized`` mirrors the W4A8 runtime contract: Ascend then dispatches
++    aclnnQuantLightningIndexerV2, whose score MMA runs on INT8 inputs (the
++    wrapper quantizes the indexer query in-kernel), so the performance
++    model charges the score MMA at the INT8 compute rate.
+ 
+     Unlike the MiniMax-M3 indexer, QSA reduces scores over the indexer heads
+     before top-k, so the selected block indices are shared across heads and
+@@ -67,6 +76,62 @@ def _(
+     )
+ 
+ 
++@register_tensor_cast_op("qsa_indexer_q_norm_rope")
++def _(
++    idx_q: torch.Tensor,
++    q_norm_weight: torch.Tensor,
++    cos_sin: torch.Tensor,
++    *,
++    rotary_dim: int,
++    eps: float,
++) -> torch.Tensor:
++    """
++    Fused indexer query RMSNorm + partial RoPE for the QSA indexer path.
++
++    Boundary:
++      indexer q RMSNorm (over ``indexer_head_dim``) followed by the partial
++      RoPE on the leading ``rotary_dim`` channels of the indexer queries, in a
++      single pass.
++
++    Replaces the unfused ``q_layernorm`` + ``fused_rope`` pair. The unfused
++    path additionally ropes the indexer keys through ``fused_rope`` and then
++    discards the roped keys (the cache stores raw keys), charging a full
++    second tensor round-trip that the real kernel never pays.
++
++    Performance formula: see the registered op properties in
++    tensor_cast/performance_model/__init__.py.
++    """
++    return torch.empty_like(idx_q)
++
++
++@register_tensor_cast_op("qsa_indexer_k_pool_cache")
++def _(
++    idx_k: torch.Tensor,
++    indexer_cache: torch.Tensor,
++    slot_mapping: torch.Tensor,
++    *,
++    compress_ratio: int,
++) -> torch.Tensor:
++    """
++    Indexer key cache write with in-flight block compression (QSA path).
++
++    Boundary:
++      the per-token raw indexer keys of the shared KV head are mean-pooled
++      over ``compress_ratio`` consecutive tokens and the resulting compressed
++      block entries are written into ``indexer_cache`` via ``slot_mapping``.
++
++    The real deployment runs a dedicated four-in-one compress step so the
++    LightningIndexerV2 kernel consumes pre-pooled ``k_compressed`` entries;
++    modeling the write as a raw per-token ``siso_reshape_and_cache`` would
++    miss the compression read/write round-trip and leave the cache contents
++    inconsistent with the compressed-read billing of ``qsa_indexer``.
++
++    Performance formula: see the registered op properties in
++    tensor_cast/performance_model/__init__.py.
++    """
++    return indexer_cache
++
++
+ @register_tensor_cast_op("qsa_sparse_attention")
+ def _(
+     query: torch.Tensor,
+@@ -102,3 +167,34 @@ def _(
+     consecutive tokens (the indexer compress ratio).
+     """
+     return torch.empty_like(query).contiguous()
++
++
++@register_tensor_cast_op("qsa_qk_norm_rope")
++def _(
++    query: torch.Tensor,
++    key: torch.Tensor,
++    q_norm_weight: torch.Tensor,
++    k_norm_weight: torch.Tensor,
++    cos_sin: torch.Tensor,
++    *,
++    rotary_dim: int,
++    eps: float,
++) -> tuple[torch.Tensor, torch.Tensor]:
++    """
++    Fused per-head RMSNorm + partial RoPE for the main QSA q/k path.
++
++    Boundary:
++      q_norm / k_norm (per-head RMSNorm over ``head_dim``) followed by the
++      partial RoPE on the leading ``rotary_dim`` channels, applied to the
++      post-projection query/key in a single pass.
++
++    Mirrors the real ``_qsa/split_qkv_rmsnorm_mrope`` kernel contract: the
++    split, norm and rope stages read the projection output once and write the
++    normed+roped q/k once. Modeling the stages as separate norm/rope ops
++    would charge two extra full-tensor round-trips.
++
++    The q/k/v projections and the sigmoid output gate stay explicit in the
++    model wrapper. Performance formula: see the registered op properties in
++    tensor_cast/performance_model/__init__.py.
++    """
++    return torch.empty_like(query), torch.empty_like(key)
 diff --git a/tensor_cast/ops/qwen4_exp.py b/tensor_cast/ops/qwen4_exp.py
 index ac1ddf6a..02ddde37 100644
 --- a/tensor_cast/ops/qwen4_exp.py
@@ -47,8 +658,97 @@ index ac1ddf6a..02ddde37 100644
 +def _(weight: torch.Tensor, indices: torch.Tensor, ddr_gbps: float) -> torch.Tensor:
 +    """Return gathered PLE n-gram rows loaded from host DDR memory."""
 +    return weight.new_empty((*indices.shape, weight.shape[-1]))
+diff --git a/tensor_cast/parallel_group.py b/tensor_cast/parallel_group.py
+index 7dd19879..cd0eea14 100644
+--- a/tensor_cast/parallel_group.py
++++ b/tensor_cast/parallel_group.py
+@@ -148,14 +148,22 @@ class ParallelGroupManager:
+ 
+         all_ranks = np.arange(world_size)
+ 
++        pcp = self.parallel_config.prefill_context_parallel_size
++        grid = all_ranks.reshape(data_parallel_size, pipeline_parallel_size, pcp, tensor_parallel_size)
++        self.pcp_group = ParallelGroup(rank, grid.swapaxes(2, 3).reshape(-1, pcp).tolist(), world_size)
++        head_size = pcp * tensor_parallel_size
++        self.gdn_head_group = ParallelGroup(rank, grid.reshape(-1, head_size).tolist(), world_size)
++
+         def initialize_parallel(
+             parallel_type,
+             tensor_parallel_size,
+             data_parallel_size,
+             expert_parallel_size=1,
+             pipeline_parallel_size=1,
++            dense=False,
+         ):
+-            rank_groups_raw = all_ranks.reshape(
++            ranks = grid.transpose(2, 0, 1, 3) if dense and pcp > 1 else all_ranks
++            rank_groups_raw = ranks.reshape(
+                 -1,
+                 data_parallel_size,
+                 pipeline_parallel_size,
+@@ -186,6 +194,7 @@ class ParallelGroupManager:
+             tensor_parallel_size,
+             data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+ 
+         # Decode Context Parallel reuses the TP communication domain: each DCP
+@@ -232,6 +241,7 @@ class ParallelGroupManager:
+             tensor_parallel_size,
+             data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+ 
+         def local_tp_group(size):
+@@ -247,12 +257,14 @@ class ParallelGroupManager:
+             self.parallel_config.o_proj_tensor_parallel_size,
+             self.parallel_config.o_proj_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+         self.o_proj_dp_group = initialize_parallel(
+             ParallelGroupType.DATA_PARALLEL,
+             self.parallel_config.o_proj_tensor_parallel_size,
+             self.parallel_config.o_proj_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+ 
+         self.mlp_tp_group = initialize_parallel(
+@@ -260,12 +272,14 @@ class ParallelGroupManager:
+             self.parallel_config.mlp_tensor_parallel_size,
+             self.parallel_config.mlp_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+         self.mlp_dp_group = initialize_parallel(
+             ParallelGroupType.DATA_PARALLEL,
+             self.parallel_config.mlp_tensor_parallel_size,
+             self.parallel_config.mlp_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+ 
+         self.lmhead_tp_group = initialize_parallel(
+@@ -273,12 +287,14 @@ class ParallelGroupManager:
+             self.parallel_config.lmhead_tensor_parallel_size,
+             self.parallel_config.lmhead_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+         self.lmhead_dp_group = initialize_parallel(
+             ParallelGroupType.DATA_PARALLEL,
+             self.parallel_config.lmhead_tensor_parallel_size,
+             self.parallel_config.lmhead_data_parallel_size,
+             pipeline_parallel_size=pipeline_parallel_size,
++            dense=True,
+         )
+ 
+         self.all_rank_group = initialize_parallel(
 diff --git a/tensor_cast/performance_model/__init__.py b/tensor_cast/performance_model/__init__.py
-index ead28543..844637f9 100644
+index 430b3c6f..06607c24 100644
 --- a/tensor_cast/performance_model/__init__.py
 +++ b/tensor_cast/performance_model/__init__.py
 @@ -16,6 +16,7 @@
@@ -59,7 +759,130 @@ index ead28543..844637f9 100644
  from dataclasses import dataclass
  from decimal import ROUND_CEILING, Decimal
  from pathlib import Path
-@@ -4685,6 +4686,7 @@ def _estimate_qsa_sparse_attention_breakdown(
+@@ -313,6 +314,13 @@ def _(
+     w = op_invoke_info.args[1]
+     w_offset = op_invoke_info.args[3] if len(op_invoke_info.args) > 3 else None
+     bias = op_invoke_info.args[6] if len(op_invoke_info.args) > 6 else None
++    # W4A8 runs on NPU as a native fused int4 MMA kernel: packed weight bytes
++    # are halved on the memory side and the MMA consumes int4 payloads
++    # directly (same FLOPs as int8).  Modeling an explicit fp32 dequant path
++    # (requires_explicit_dequant=True) charged K*N gp_ops per expert call,
++    # which fabricated a fixed per-expert penalty that dominated MoE decode
++    # (512 experts x 48 layers).  Keep it a native matmul, mirroring the
++    # MXFP4 native-fused approach in _mxfp4_linear_properties_helper.
+     return _static_quant_linear_properties_helper(
+         op_invoke_info,
+         x,
+@@ -320,7 +328,7 @@ def _(
+         w_offset,
+         bias,
+         weight_is_packed_4bit=True,
+-        requires_explicit_dequant=True,
++        requires_explicit_dequant=False,
+     )
+ 
+ 
+@@ -4317,6 +4325,7 @@ def _estimate_minimax_indexer_breakdown(
+     seq_lens_values: list[int] | None = None,
+     query_lens_values: list[int] | None = None,
+     is_decode_values: list[bool] | None = None,
++    kv_element_bytes: float | None = None,
+ ):
+     """Estimate FLOPs and memory bytes for minimax_indexer.
+ 
+@@ -4395,6 +4404,7 @@ def _estimate_minimax_sparse_attention_breakdown(
+     seq_lens_values: list[int] | None = None,
+     query_lens_values: list[int] | None = None,
+     is_decode_values: list[bool] | None = None,
++    kv_element_bytes: float | None = None,
+ ):
+     """Estimate FLOPs and memory bytes for minimax_sparse_attention.
+ 
+@@ -4496,7 +4506,7 @@ def _(
+     # Exclude idx_q (args[0]) and idx_k (args[1]): idx_q read is counted inside
+     # breakdown["bytes_total"] (block score formula), and idx_k is read by the
+     # block score K-cache term. Index K cache write is modeled by the standalone
+-    # siso_reshape_and_cache op, not here.
++    # qsa_indexer_k_pool_cache op, not here.
+     properties = op_invoke_info.get_memory_access_properties(
+         exclude_input_ids={0, 1},
+         exclude_output_ids={0},
+@@ -4593,16 +4603,25 @@ def _estimate_qsa_indexer_breakdown(
+     seq_lens_values: list[int] | None = None,
+     query_lens_values: list[int] | None = None,
+     is_decode_values: list[bool] | None = None,
++    quantized: bool = False,
+ ):
+     """Estimate FLOPs and memory bytes for qsa_indexer (Qwen Sparse Attention).
+ 
+     QSA scores each query token against *compressed* micro-blocks of
+     ``compress_ratio`` tokens, then reduces scores over the indexer heads
+-    (MQA) before a head-shared top-k. The cache stores per-token raw keys
+-    (official ``update_indexer`` semantics), so the kernel reads all
+-    ``B_n * compress_ratio`` raw key vectors and mean-pools them.
++    (MQA) before a head-shared top-k. The indexer KV cache handed to the
++    aclnnLightningIndexerV2 kernel holds one pre-pooled entry per
++    micro-block (``B_n * D`` bytes; the attention-gym ``lightning_indexer``
++    convention consumes ``k_compressed [B, T // compress_ratio, D]``),
++    not per-token raw keys, so no raw key read or on-the-fly mean-pool is
++    charged at attention time.
+     Variable naming: N = num_indexer_heads, D = indexer_head_dim,
+     c = compress_ratio, B_n = visible compressed blocks.
++
++    ``quantized`` switches the score MMA to the INT8 compute rate: W4A8/W8A8
++    runtimes dispatch aclnnQuantLightningIndexerV2, whose score runs on
++    in-kernel quantized INT8 queries. Storage bytes stay on the BF16 cache
++    caliber (the siso_reshape_and_cache write models a BF16 cache).
+     """
+     T = idx_q.shape[0]
+     N = idx_q.shape[1]
+@@ -4624,7 +4643,6 @@ def _estimate_qsa_indexer_breakdown(
+     # indexer).
+     score_mma = 0
+     head_reduce_gp = 0
+-    compress_gp = 0
+     sum_qb_bn = 0
+     bytes_score = bytes_of_tensor(idx_q)
+     for Q_b, L_b in zip(Q_b_list, L_b_list):
+@@ -4633,12 +4651,12 @@ def _estimate_qsa_indexer_breakdown(
+         # Head-mean reduction over N indexer heads, 1 op per score element
+         # (same reduce convention as the MiniMax-M3 block reduce).
+         head_reduce_gp += Q_b * N * B_n
+-        # FP32 mean-pool of c raw key vectors into one block vector.
+-        compress_gp += B_n * c * D
+         sum_qb_bn += Q_b * B_n
+-        # One logical read of the visible raw K per request (kv_heads=1);
+-        # B_n micro-blocks of c tokens each.
+-        bytes_score += B_n * c * D * s
++        # One logical read of the compressed K cache per request
++        # (kv_heads=1): B_n pre-pooled entries of D elements each. The
++        # kernel consumes the pooled cache directly (see docstring), so no
++        # per-token raw key bytes are read.
++        bytes_score += B_n * D * s
+         bytes_score += 4 * Q_b * N * B_n
+ 
+     # --- GP ---
+@@ -4650,13 +4668,18 @@ def _estimate_qsa_indexer_breakdown(
+     bytes_topk = 4 * sum_qb_bn + 4 * T * K
+ 
+     mma_total = score_mma
+-    gp_total = head_reduce_gp + compress_gp + topk_gp
++    gp_total = head_reduce_gp + topk_gp
+     bytes_total = bytes_score + bytes_topk
++    # Dynamic activation quant of the indexer query feeding the INT8 score
++    # path (max-reduce + scale-mul, ~2 ops per query element).
++    quant_gp = 2 * T * N * D if quantized else 0
+ 
+     return {
+         "mma_total": mma_total,
+         "gp_total": gp_total,
+         "bytes_total": bytes_total,
++        "quantized": quantized,
++        "quant_gp": quant_gp,
+     }
+ 
+ 
+@@ -4672,6 +4695,7 @@ def _estimate_qsa_sparse_attention_breakdown(
      seq_lens_values: list[int] | None = None,
      query_lens_values: list[int] | None = None,
      is_decode_values: list[bool] | None = None,
@@ -67,7 +890,7 @@ index ead28543..844637f9 100644
  ):
      """Estimate FLOPs and memory bytes for qsa_sparse_attention.
  
-@@ -4701,6 +4703,13 @@ def _estimate_qsa_sparse_attention_breakdown(
+@@ -4688,6 +4712,13 @@ def _estimate_qsa_sparse_attention_breakdown(
      K = topk_blocks
      B_s = compress_ratio
      s = query.element_size()
@@ -81,7 +904,50 @@ index ead28543..844637f9 100644
  
      Q_b_list = _resolve_attention_lengths(query_lens, query_lens_values, fallback_total=T)
      L_b_list = _resolve_attention_lengths(seq_lens, seq_lens_values, fallback_total=T)
-@@ -4754,7 +4763,7 @@ def _estimate_qsa_sparse_attention_breakdown(
+@@ -4705,6 +4736,7 @@ def _estimate_qsa_sparse_attention_breakdown(
+     for request_idx, (Q_b, L_b) in enumerate(zip(Q_b_list, L_b_list)):
+         context_len = max(L_b - Q_b, 0)
+         attended_pairs = 0
++        candidate_blocks = 0
+         for query_idx in range(Q_b):
+             # Official semantics (Qwen4ExpTextQSAIndexer): only *complete*
+             # micro-blocks compete for the budget; the frontier partial
+@@ -4715,16 +4747,30 @@ def _estimate_qsa_sparse_attention_breakdown(
+             selected_blocks = min(complete_blocks, K)
+             attended_tokens = selected_blocks * B_s + frontier_tokens
+             attended_pairs += attended_tokens
+-
+-        # MMA: QK^T + PV => 4 * N_q * sum_q(attended_tokens_q) * D
+-        attn_mma += 4 * N_q * attended_pairs * D
++            candidate_blocks += complete_blocks
++
++        # MMA: QK^T + PV => 4 * N_q * sum_q(attended_tokens_q) * D.
++        # Decode additionally scores every visible candidate micro-block
++        # inside the fused kernel (one QK-style dot product per candidate
++        # per query head): measured aic_mac_time on 850E decode traces
++        # (kernel_details_128D/16D.csv) is ~3x the selected-only MAC and
++        # matches ideal + 2 * N_q * candidates * D. Prefill kernels keep
++        # the MAC pipeline full (mac_ratio ~0.5) and take no scan term.
++        # The residual cube-pipeline stall of the decode kernel
++        # (mac_ratio ~0.15-0.18) is intentionally NOT modeled: no
++        # calibration coefficients in the analytic model by design.
++        is_prefill = _qsa_is_prefill_request(Q_b, request_idx, is_decode_values)
++        request_mma = 4 * N_q * attended_pairs * D
++        if not is_prefill:
++            request_mma += 2 * N_q * candidate_blocks * D
++        attn_mma += request_mma
+ 
+         # GP: softmax ~6 ops per attended score.
+         attn_gp += 6 * N_q * attended_pairs
+ 
+         # KV read: prefill uses a geometric mean between selected K/V capacity
+         # and semantic attended pairs; decode is capped by selected K/V capacity.
+-        if _qsa_is_prefill_request(Q_b, request_idx, is_decode_values):
++        if is_prefill:
+             effective_attended_pairs = _estimate_qsa_prefill_kv_read_pairs(
+                 context_len,
+                 Q_b,
+@@ -4736,7 +4782,7 @@ def _estimate_qsa_sparse_attention_breakdown(
              # Decode: selected complete-block capacity plus the always-visible
              # frontier tokens.
              effective_attended_pairs = min(K, L_b // B_s if B_s > 0 else 0) * B_s + L_b % B_s
@@ -90,7 +956,7 @@ index ead28543..844637f9 100644
          kv_bytes += kv_read_bytes
  
      mma_total = attn_mma
-@@ -4765,6 +4774,12 @@ def _estimate_qsa_sparse_attention_breakdown(
+@@ -4747,6 +4793,12 @@ def _estimate_qsa_sparse_attention_breakdown(
          "mma_total": mma_total,
          "gp_total": gp_total,
          "bytes_total": bytes_total,
@@ -103,7 +969,158 @@ index ead28543..844637f9 100644
      }
  
  
-@@ -4936,6 +4951,8 @@ def _(
+@@ -4769,26 +4821,142 @@ def _(
+         op_invoke_info.kwargs.get("seq_lens_values"),
+         op_invoke_info.kwargs.get("query_lens_values"),
+         op_invoke_info.kwargs.get("is_decode_values"),
++        quantized=bool(op_invoke_info.kwargs.get("quantized", False)),
+     )
+ 
+     # Exclude idx_q (args[0]) and idx_k_cache (args[1]): idx_q read and the raw
+     # idx_k_cache reads are counted inside breakdown["bytes_total"] (block
+-    # score formula, including the mean-pool compression). The per-token cache
+-    # write belongs to the surrounding siso_reshape_and_cache op, not here.
++    # score formula, including the mean-pool compression). The per-token key
++    # write with in-flight compression belongs to the surrounding
++    # qsa_indexer_k_pool_cache op, not here.
+     properties = op_invoke_info.get_memory_access_properties(
+         exclude_input_ids={0, 1},
+         exclude_output_ids={0},
+     )
+-    _accumulate_compute_ops(
+-        properties,
+-        idx_q.dtype,
+-        mma_ops=breakdown["mma_total"],
+-        gp_ops=breakdown["gp_total"],
+-    )
++    if breakdown["quantized"]:
++        # W4A8/W8A8 runtime dispatches aclnnQuantLightningIndexerV2: the score
++        # MMA runs on in-kernel quantized INT8 inputs, so it is billed at the
++        # INT8 compute rate, not at the idx_q bf16 rate.
++        _accumulate_compute_ops(
++            properties,
++            torch.int8,
++            mma_ops=breakdown["mma_total"],
++        )
++        _accumulate_compute_ops(
++            properties,
++            torch.float32,
++            gp_ops=breakdown["quant_gp"],
++        )
++        _accumulate_compute_ops(
++            properties,
++            idx_q.dtype,
++            gp_ops=breakdown["gp_total"],
++        )
++    else:
++        _accumulate_compute_ops(
++            properties,
++            idx_q.dtype,
++            mma_ops=breakdown["mma_total"],
++            gp_ops=breakdown["gp_total"],
++        )
+     properties.memory_readwrite_bytes += breakdown["bytes_total"]
+     return properties
+ 
+ 
++@OpInvokeInfo.register_op_properties(torch.ops.tensor_cast.qsa_qk_norm_rope.default)
++def _(
++    op_invoke_info: OpInvokeInfo,
++) -> OpInvokeInfo.PerformanceProperties:
++    """Fused per-head RMSNorm + partial RoPE (qsa main q/k path).
++
++    Mirrors the real ``_qsa/split_qkv_rmsnorm_mrope`` kernel: one read of the
++    post-projection q/k (plus the norm weights and cos/sin tables) and one
++    write of the normed+roped outputs. Separate norm/rope ops would charge
++    two extra full-tensor round-trips. GP: RMSNorm 5 fp32 ops per element over
++    q and k, plus 3 ops per rotated element (x*cos + rotate(x)*sin).
++    """
++    query = op_invoke_info.args[0]
++    key = op_invoke_info.args[1]
++    rotary_dim = int(op_invoke_info.kwargs.get("rotary_dim", 0) or 0)
++
++    properties = op_invoke_info.get_memory_access_properties()
++
++    def _rotated_elements(t: torch.Tensor) -> int:
++        head_dim = t.shape[-1]
++        effective = head_dim if rotary_dim <= 0 else min(rotary_dim, head_dim)
++        return math.prod(t.shape[:-1]) * effective
++
++    gp_ops = (
++        5 * query.numel()
++        + 5 * key.numel()
++        + 3 * _rotated_elements(query)
++        + 3 * _rotated_elements(key)
++    )
++    _accumulate_compute_ops(properties, torch.float32, gp_ops=gp_ops)
++    return properties
++
++
++@OpInvokeInfo.register_op_properties(torch.ops.tensor_cast.qsa_indexer_q_norm_rope.default)
++def _(
++    op_invoke_info: OpInvokeInfo,
++) -> OpInvokeInfo.PerformanceProperties:
++    """Fused indexer q RMSNorm + partial RoPE (QSA indexer path).
++
++    One read of the indexer queries (plus norm weight and cos/sin) and one
++    write of the normed+roped queries. Replaces the unfused q_layernorm +
++    fused_rope pair whose rope call also processed the discarded indexer-key
++    rope output, charging an extra full-tensor round-trip. GP: 5 fp32 ops per
++    normed element, 3 fp32 ops per rotated element.
++    """
++    idx_q = op_invoke_info.args[0]
++    rotary_dim = int(op_invoke_info.kwargs.get("rotary_dim", 0) or 0)
++
++    properties = op_invoke_info.get_memory_access_properties()
++
++    def _rotated_elements(t: torch.Tensor) -> int:
++        head_dim = t.shape[-1]
++        effective = head_dim if rotary_dim <= 0 else min(rotary_dim, head_dim)
++        return math.prod(t.shape[:-1]) * effective
++
++    gp_ops = 5 * idx_q.numel() + 3 * _rotated_elements(idx_q)
++    _accumulate_compute_ops(properties, torch.float32, gp_ops=gp_ops)
++    return properties
++
++
++@OpInvokeInfo.register_op_properties(torch.ops.tensor_cast.qsa_indexer_k_pool_cache.default)
++def _(
++    op_invoke_info: OpInvokeInfo,
++) -> OpInvokeInfo.PerformanceProperties:
++    """Indexer key cache write with in-flight block compression (QSA path).
++
++    Reads the per-token raw indexer keys once and writes the compressed
++    block entries (one entry per ``compress_ratio`` tokens). The raw
++    ``siso_reshape_and_cache`` write missed both the mean-pool reduction and
++    the compressed-entry write width.
++    """
++    idx_k = op_invoke_info.args[0]
++    indexer_cache = op_invoke_info.args[1]
++    compress_ratio = int(op_invoke_info.kwargs.get("compress_ratio", 1) or 1)
++    compress_ratio = max(compress_ratio, 1)
++
++    # key read is auto-counted; the cache write is the compressed entries only.
++    # Exclude both the cache input (args[1]) and the cache-valued output: the
++    # auto counters would bill the FULL paged cache (GBs at 128K) on every
++    # call, while the kernel only touches the compressed entries.
++    properties = op_invoke_info.get_memory_access_properties(
++        exclude_input_ids={1},
++        exclude_output_ids={0},
++    )
++    pooled_tokens = (idx_k.shape[0] + compress_ratio - 1) // compress_ratio
++    head_dim = idx_k.shape[1]
++    properties.memory_write_bytes += pooled_tokens * head_dim * indexer_cache.element_size()
++
++    # Mean-pool: compress_ratio fp32 ops (add chain + divide) per output element.
++    gp_ops = compress_ratio * pooled_tokens * head_dim
++    _accumulate_compute_ops(properties, torch.float32, gp_ops=gp_ops)
++    return properties
++
++
+ @OpInvokeInfo.register_op_properties(torch.ops.tensor_cast.qsa_sparse_attention.default)
+ def _(
+     op_invoke_info: OpInvokeInfo,
+@@ -4802,6 +4970,8 @@ def _(
      topk_blocks = op_invoke_info.kwargs["topk_blocks"]
      compress_ratio = op_invoke_info.kwargs["compress_ratio"]
  
@@ -112,7 +1129,7 @@ index ead28543..844637f9 100644
      breakdown = _estimate_qsa_sparse_attention_breakdown(
          query,
          seq_lens,
-@@ -4948,6 +4965,7 @@ def _(
+@@ -4814,6 +4984,7 @@ def _(
          op_invoke_info.kwargs.get("seq_lens_values"),
          op_invoke_info.kwargs.get("query_lens_values"),
          op_invoke_info.kwargs.get("is_decode_values"),
@@ -120,17 +1137,250 @@ index ead28543..844637f9 100644
      )
  
      properties = op_invoke_info.get_memory_access_properties(
-@@ -5235,3 +5253,5 @@ def _query_gather_prep_properties(info):
-     # Pure layout/copy kernel: both input fragments read once, output written
-     # once. No materialized token-major concatenation or second copy.
-     return info.get_memory_access_properties()
+diff --git a/tensor_cast/performance_model/a5_qwen_calibration.py b/tensor_cast/performance_model/a5_qwen_calibration.py
+new file mode 100644
+index 00000000..438c213d
+--- /dev/null
++++ b/tensor_cast/performance_model/a5_qwen_calibration.py
+@@ -0,0 +1,233 @@
++# -------------------------------------------------------------------------
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2.
++# You may obtain a copy of Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
++# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
++# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
++# See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
++"""Per-rank work and roofline bounds for Qwen on Ascend A5.
 +
-+from . import a5_qwen4_calibration  # noqa: E402,F401
++No global estimator overrides are registered here. Times are in microseconds.
++Byte counts represent minimum cold tensor payload traffic rather than measured
++hardware counters, supporting roofline efficiency auditing on 28-core (425T)
++and full 32-core (486T) Ascend A5 SKUs.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from math import isfinite
++
++# Hardware SKU specs matching tensor_cast/device.py Chip.C425T and Chip.C486T
++SPECS: dict[str, dict[str, float]] = {
++    "A5_425T_28C": {
++        "FP4": 1512.0,
++        "FP8": 756.0,
++        "BF16": 378.0,
++        "FP32": 189.0,
++        "FP32_GP": 24.0,
++        "BF16_GP": 47.0,
++        "HBM": 4.0,
++    },
++    "A5_486T_32C": {
++        "FP4": 1730.0,
++        "FP8": 865.0,
++        "BF16": 432.0,
++        "FP32": 216.0,
++        "FP32_GP": 27.0,
++        "BF16_GP": 54.0,
++        "HBM": 4.0,
++    },
++}
++
++SCALE_425T_TO_486T = 1.30
++
++
++@dataclass(frozen=True)
++class Work:
++    """Minimum mathematical FLOPs and cold payload bytes for an operator."""
++
++    flops: float
++    payload: float
++    alternate: float
++    precision: str
++
++    def limits(self, peak_tflops: float, bandwidth_tb_s: float) -> dict[str, float]:
++        """Return compute, payload and ideal roofline bounds in microseconds."""
++        if not all(isfinite(v) and v > 0 for v in (peak_tflops, bandwidth_tb_s)):
++            raise ValueError("Peaks must be finite and positive")
++        compute = self.flops / (peak_tflops * 1e6)
++        memory = self.payload / (bandwidth_tb_s * 1e6)
++        return {
++            "compute_us": compute,
++            "payload_us": memory,
++            "roof_us": max(compute, memory),
++            "alternate_io_us": self.alternate / (bandwidth_tb_s * 1e6),
++        }
++
++
++def scale_measured_to_486t_us(measured_425t_us: float, factor: float = SCALE_425T_TO_486T) -> float:
++    """Convert 28-core 425T measured latency to 32-core 486T reference (+30% speedup)."""
++    if not isfinite(measured_425t_us) or measured_425t_us < 0 or not isfinite(factor) or factor <= 0:
++        raise ValueError("Measured latency and scale factor must be valid positive values")
++    return measured_425t_us / factor
++
++
++def a5_qwen_work(
++    model: str,
++    q: int,
++    seq: int,
++    batch: int,
++    *,
++    tp: int = 1,
++    ep: int = 1,
++    decode: bool = False,
++    kv_bytes: float = 1.03125,
++    exp_w_bytes: float = 0.53125,
++    index_bytes: float = 1.03125,
++    shared_prec: str = "FP8",
++) -> dict[str, Work]:
++    """Estimate per-layer per-rank work on Ascend A5 for Q4 (Qwen4) and Q38 (Qwen3.8).
++
++    Excludes host queueing, cross-card collectives and draft verification layers.
++    """
++    if batch < 1 or q < 1 or seq < q or tp < 1 or ep < 1:
++        raise ValueError("Expected positive batch, query, seq, tp and ep")
++    if model == "Q4":
++        hidden, ffn, experts, topk, heads, kv, key_h, val_h, hc = (
++            2048,
++            512,
++            256,
++            8,
++            16,
++            2,
++            16,
++            32,
++            4,
++        )
++    elif model == "Q38":
++        hidden, ffn, experts, topk, heads, kv, key_h, val_h, hc = (
++            2560,
++            640,
++            512,
++            10,
++            24,
++            2,
++            16,
++            48,
++            4,
++        )
++    else:
++        raise ValueError(f"Unsupported model: {model}")
++
++    local_heads = max(heads // tp, 1)
++    local_kv = max(kv // tp, 1)
++    local_key_h = max(key_h // tp, 1)
++    local_val_h = max(val_h // tp, 1)
++    local_experts = max(experts // ep, 1)
++    tokens = batch * q
++
++    work: dict[str, Work] = {}
++
++    # 1. Routed MoE GroupedMatmul (GMM1: gate+up, GMM2: down)
++    routed_rows = tokens * topk / max(ep, 1)
++    active = local_experts * (1.0 - (1.0 - topk / experts) ** tokens)
++    act_elem_bytes = 0.53125 if exp_w_bytes < 0.6 and shared_prec == "FP4" else 1.03125
++    exp_prec = "FP4" if (exp_w_bytes < 0.6 and act_elem_bytes < 0.6) else "FP8"
++    for op, k_dim, n_dim in (("GMM1", hidden, 2 * ffn), ("GMM2", ffn, hidden)):
++        act_io = routed_rows * (k_dim * act_elem_bytes + n_dim * 2.0)
++        w_cold = active * k_dim * n_dim * exp_w_bytes
++        w_alt = min(routed_rows, local_experts) * k_dim * n_dim * exp_w_bytes
++        work[op] = Work(
++            flops=2.0 * routed_rows * k_dim * n_dim,
++            payload=act_io + w_cold,
++            alternate=act_io + w_alt,
++            precision=exp_prec,
++        )
++
++    # 2. Shared dense linear projections per average hybrid layer:
++    # 1/4 of layers run Attn (QKV + O) and 3/4 run GDN (in/out), plus SharedExpert every layer.
++    attn_qkv_out = (2 * local_heads + 2 * local_kv) * 256
++    attn_o_in = local_heads * 256
++    gdn_in_out = 2 * (local_key_h + local_val_h) * 128 + 2 * local_val_h
++    gdn_out_in = local_val_h * 128
++    se_ffn = ffn
++    weighted_linear_specs = [
++        (0.25, hidden, attn_qkv_out),
++        (0.25, attn_o_in, hidden),
++        (0.75, hidden, gdn_in_out),
++        (0.75, gdn_out_in, hidden),
++        (1.00, hidden, 2 * se_ffn),
++        (1.00, se_ffn, hidden),
++    ]
++    lin_flops = sum(w_frac * 2.0 * tokens * k_d * n_d for w_frac, k_d, n_d in weighted_linear_specs)
++    lin_w_bytes = 1.03125 if shared_prec == "FP8" else 2.0
++    lin_io = sum(
++        w_frac * (tokens * (k_d + n_d) * 2.0 + k_d * n_d * lin_w_bytes)
++        for w_frac, k_d, n_d in weighted_linear_specs
++    )
++    work["DenseLinear"] = Work(
++        flops=lin_flops,
++        payload=lin_io,
++        alternate=lin_io,
++        precision="FP8" if shared_prec == "FP8" else "BF16",
++    )
++
++    # 3. GDN Linear Attention core (single state read+write per sequence in Decode)
++    state_bytes = 4.0 * batch * local_val_h * 128 * 128
++    acts_bytes = 2.0 * tokens * 128 * (2 * local_key_h + 2 * local_val_h)
++    work["GDN"] = Work(
++        flops=6.0 * tokens * local_val_h * 128 * 128,
++        payload=acts_bytes + (state_bytes * (1 + int(seq > q)) if not decode else state_bytes),
++        alternate=acts_bytes + state_bytes * (q + 1 if decode else 2),
++        precision="FP32" if decode else "BF16",
++    )
++
++    # 4. QSA Sparse Attention (selected blocks only, quantized KV payload)
++    visible = range(seq - q + 1, seq + 1)
++    selected = [min(x // 4, 512) * 4 + (x % 4) for x in visible]
++    pairs = batch * sum(selected)
++    qo_bytes = 4.0 * tokens * local_heads * 256
++    kv_pair_bytes = 2.0 * kv_bytes * local_kv * 256
++    work["QSA"] = Work(
++        flops=4.0 * local_heads * 256 * pairs,
++        payload=qo_bytes + batch * max(selected) * kv_pair_bytes,
++        alternate=qo_bytes + pairs * kv_pair_bytes,
++        precision="BF16",
++    )
++
++    # 5. QSA Indexer (4 indexer heads always replicated across TP)
++    candidates = batch * sum(x // 4 for x in visible)
++    idx_payload = index_bytes * 128 * (tokens * 4 + batch * (seq // 4)) + 4.0 * candidates
++    work["IndexScore"] = Work(
++        flops=2.0 * 4 * 128 * candidates,
++        payload=idx_payload,
++        alternate=idx_payload,
++        precision="FP8",
++    )
++
++    # 6. Hyper-Connection RMSNorm / stream mixing (vector/bandwidth bound)
++    hc_bytes = 2.0 * tokens * hc * hidden * 2.0
++    work["HC"] = Work(
++        flops=8.0 * tokens * hc * hidden,
++        payload=hc_bytes,
++        alternate=hc_bytes * 1.5,
++        precision="BF16_GP",
++    )
++
++    return work
++
++
++def estimate_us(roof_us: float, efficiency: float = 1.0) -> float:
++    """Scale ideal roofline microseconds by efficiency in (0, 1]."""
++    if not isfinite(roof_us) or roof_us < 0 or not 0 < efficiency <= 1.0:
++        raise ValueError("Invalid roofline time or efficiency")
++    return roof_us / efficiency
 diff --git a/tensor_cast/performance_model/builtin_model/qwen4_exp.py b/tensor_cast/performance_model/builtin_model/qwen4_exp.py
-index 969c132f..ab9eb514 100644
+index 969c132f..1b722a76 100644
 --- a/tensor_cast/performance_model/builtin_model/qwen4_exp.py
 +++ b/tensor_cast/performance_model/builtin_model/qwen4_exp.py
-@@ -164,3 +164,32 @@ def _(
+@@ -164,3 +164,36 @@ def _(
      properties.memory_read_bytes += byte_count(channels * kernel_size, x.dtype)
      _accumulate_compute_ops(properties, x.dtype, gp_ops=conv_gp_ops)
      return properties
@@ -142,10 +1392,14 @@ index 969c132f..ab9eb514 100644
 +
 +@register_op_estimator(torch.ops.tensor_cast.qwen4_ple_ddr_lookup.default, None)
 +def _estimate_ple_ddr_lookup(op, device):
++    import os
++
 +    weight, indices, ddr_gbps = op.args
 +    if device.host_bandwidth_bytes_ps <= 0 or device.host_transfer_efficiency <= 0:
 +        raise ValueError("PLE DDR offload requires a configured host link")
-+    row_bytes = weight.shape[-1] * weight.element_size()
++    env_elem = os.environ.get("TENSOR_CAST_PLE_ELEM_BYTES", "")
++    elem_bytes = float(env_elem) if env_elem else float(weight.element_size())
++    row_bytes = weight.shape[-1] * elem_bytes
 +    result_bytes = indices.numel() * row_bytes
 +    index_bytes = indices.numel() * indices.element_size()
 +    link_bw = device.host_bandwidth_bytes_ps * device.host_transfer_efficiency
@@ -163,8 +1417,184 @@ index 969c132f..ab9eb514 100644
 +            "host_to_device_time_s": h2d_time,
 +        },
 +    )
+diff --git a/tensor_cast/performance_model/hopper_qwen_calibration.py b/tensor_cast/performance_model/hopper_qwen_calibration.py
+new file mode 100644
+index 00000000..04333e9a
+--- /dev/null
++++ b/tensor_cast/performance_model/hopper_qwen_calibration.py
+@@ -0,0 +1,157 @@
++# -------------------------------------------------------------------------
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2.
++# You may obtain a copy of Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
++# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
++# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
++# See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
++"""Per-rank work estimates for Qwen CUDA kernels. No global estimator overrides.
++
++Times in microseconds. Byte counts describe tensor payload hypotheses, not
++hardware counters. The large-payload alternative is a sensitivity check.
++"""
++
++from dataclasses import dataclass
++from math import isfinite
++
++
++@dataclass(frozen=True)
++class Work:
++    flops: float
++    payload: float
++    alternate: float
++    precision: str
++
++    def limits(self, peak_tflops: float, bandwidth_tb_s: float) -> dict[str, float]:
++        """Compute and cold-payload times overlap in the ideal roofline."""
++        if not all(isfinite(v) and v > 0 for v in (peak_tflops, bandwidth_tb_s)):
++            raise ValueError("Peaks must be finite and positive")
++        compute = self.flops / (peak_tflops * 1e6)
++        memory = self.payload / (bandwidth_tb_s * 1e6)
++        return {
++            "compute_us": compute,
++            "payload_us": memory,
++            "roof_us": max(compute, memory),
++            "alternate_io_us": self.alternate / (bandwidth_tb_s * 1e6),
++        }
++
++
++def qwen_work(
++    model: str,
++    q: int,
++    seq: int,
++    batch: int,
++    *,
++    decode: bool,
++    kv_bytes: int = 2,
++    index_bytes: int = 1,
++) -> dict[str, Work]:
++    """Main-model kernels only. Q4 is TP1, Q38 is TP4 with balanced EP4.
++
++    Pass executed batch for padded CUDA graphs, or logical batch for useful
++    work. Excludes draft layers, queueing, communication and host time.
++    """
++    if (
++        batch < 1
++        or q < 1
++        or seq < q
++        or (decode and q != 4)
++        or (not decode and batch != 1)
++    ):
++        raise ValueError(
++            "Expected a single prefill or four verification positions per request"
++        )
++    if kv_bytes not in (1, 2) or index_bytes not in (1, 2):
++        raise ValueError("Choose FP8 or BF16 cache payload")
++    if model == "Q4":
++        hidden, ffn, experts, topk, tp, heads, kv, key, value = (
++            2048,
++            512,
++            256,
++            8,
++            1,
++            16,
++            2,
++            16,
++            32,
++        )
++    elif model == "Q38":
++        hidden, ffn, experts, topk, tp, heads, kv, key, value = (
++            2560,
++            640,
++            512,
++            10,
++            4,
++            6,
++            1,
++            4,
++            12,
++        )
++    else:
++        raise ValueError("Unsupported model")
++    tokens = batch * q
++    work = {}
++    # Routing without replacement within a token, independent across tokens.
++    rows = tokens * topk / tp
++    active = experts / tp * (1 - (1 - topk / experts) ** tokens)
++    for op, k, n in (("GMM1", hidden, 2 * ffn), ("GMM2", ffn, hidden)):
++        io = rows * (k + 2 * n)
++        work[op] = Work(
++            2 * rows * k * n,
++            io + active * k * n,
++            io + min(rows, experts / tp) * k * n,
++            "FP8",
++        )
++    if not decode:
++        for op, k, n in (
++            ("GDN_in", hidden, 2 * (key + value) * 128),
++            ("GDN_out", value * 128, hidden),
++        ):
++            io = 2 * (tokens * (k + n) + k * n)
++            work[op] = Work(2 * tokens * k * n, io, io, "BF16")
++    # Equivalent recurrent work: state projection, rank-one update, and output.
++    # The chunk algorithm executes additional operations. This is useful work.
++    state = 4 * batch * value * 128 * 128
++    acts = 2 * tokens * 128 * (2 * key + 2 * value)
++    work["GDN"] = Work(
++        6 * tokens * value * 128 * 128,
++        acts + state * (1 + int(seq > q)),
++        acts + state * (q + 1 if decode else 2),
++        "FP32" if decode else "BF16",
++    )
++    visible = range(seq - q + 1, seq + 1)
++    selected = [min(x // 4, 512) * 4 + x % 4 for x in visible]
++    # No second scan of the indexer's candidates inside sparse attention.
++    pairs = batch * sum(selected)
++    qo = 4 * tokens * heads * 256
++    kv_bytes = 2 * kv_bytes * kv * 256
++    work["QSA"] = Work(
++        4 * heads * 256 * pairs,
++        qo + batch * max(selected) * kv_bytes,
++        qo + pairs * kv_bytes,
++        "BF16",
++    )
++    candidates = batch * sum(x // 4 for x in visible)
++    idx = index_bytes * 128 * (tokens * 4 + batch * (seq // 4)) + 4 * candidates
++    work["IndexScore"] = Work(
++        2 * 4 * 128 * candidates,
++        idx,
++        idx + (2 - index_bytes) * 128 * (tokens * 4 + batch * (seq // 4)),
++        "FP8" if index_bytes == 1 else "BF16",
++    )
++    return work
++
++
++def estimate_us(roof_us: float, efficiency: float) -> float:
++    """Estimate kernel time using a matched, physically admissible calibration."""
++    if not isfinite(roof_us) or roof_us < 0 or not 0 < efficiency <= 1:
++        raise ValueError("Check work, device peaks and measured efficiency")
++    return roof_us / efficiency
+diff --git a/tensor_cast/performance_model/linear_attention.py b/tensor_cast/performance_model/linear_attention.py
+index 954b2045..5611cae3 100644
+--- a/tensor_cast/performance_model/linear_attention.py
++++ b/tensor_cast/performance_model/linear_attention.py
+@@ -324,7 +324,7 @@ def _chunk_gated_delta_rule_properties(op_invoke_info: OpInvokeInfo) -> OpInvoke
+ 
+     batch_size = query.size(0)
+     seq_len = query.size(1)
+-    num_v_heads = query.size(2)
++    num_v_heads = value.size(2)
+     head_k_dim = query.size(3)
+     head_v_dim = value.size(3)
+ 
 diff --git a/tensor_cast/transformers/builtin_model/qwen4_exp.py b/tensor_cast/transformers/builtin_model/qwen4_exp.py
-index ba28a24a..c109f31e 100644
+index e7336be5..ca2acf9c 100644
 --- a/tensor_cast/transformers/builtin_model/qwen4_exp.py
 +++ b/tensor_cast/transformers/builtin_model/qwen4_exp.py
 @@ -36,6 +36,8 @@ MTP classes for qwen4_exp (``_keys_to_ignore_on_load_unexpected=[r"^mtp.*"]``),
@@ -176,7 +1606,38 @@ index ba28a24a..c109f31e 100644
  import torch
  import torch.nn.functional as F
  
-@@ -124,8 +126,13 @@ def _patched_linear_attn_forward(
+@@ -54,7 +56,8 @@ QWEN4_EXP_VISUAL_CONFIG = resolve_visual_config({})
+ 
+ 
+ def _set_qwen4_exp_linear_attn_tp_size(model):
+-    tp_size = model.parallel_group_manager.tp_group.world_size
++    groups = model.parallel_group_manager
++    tp_size = getattr(groups, "gdn_head_group", groups.tp_group).world_size
+     if tp_size <= 1:
+         return
+ 
+@@ -79,6 +82,8 @@ def _set_qwen4_exp_linear_attn_tp_size(model):
+                     f"head_v_dim={module.head_v_dim}."
+                 )
+             module.tensor_cast_tp_size = tp_size
++            module.pcp_group = getattr(model.parallel_group_manager, "pcp_group", None)
++            module.tp_group = model.parallel_group_manager.tp_group
+ 
+ 
+ def _get_local_linear_attn_heads(self):
+@@ -104,6 +109,11 @@ def _patched_linear_attn_forward(
+     delta rule, so the numeric body matches ``patch_method_for_qwen3_5``.
+     """
+     local_num_k_heads, local_num_v_heads = _get_local_linear_attn_heads(self)
++    pcp = getattr(self, "pcp_group", None)
++    if pcp is not None and pcp.world_size > 1:
++        hidden_states = pcp.all_gather(hidden_states, dim=1)
++        if attention_mask is not None:
++            attention_mask = attention_mask.repeat(1, pcp.world_size)
+     batch_size, seq_len, _ = hidden_states.shape
+     has_previous_state = has_previous_linear_attention_state(
+         cache_params,
+@@ -124,8 +134,13 @@ def _patched_linear_attn_forward(
      core_batch_size = batch_size
      core_seq_len = seq_len
      if flatten_decode_batch:
@@ -192,7 +1653,45 @@ index ba28a24a..c109f31e 100644
          mixed_qkv = mixed_qkv.reshape(core_batch_size, core_seq_len, -1)
          z = z.reshape(core_batch_size, core_seq_len, local_num_v_heads, self.head_v_dim)
          b = b.reshape(core_batch_size, core_seq_len, -1)
-@@ -249,6 +256,7 @@ def _patched_ngram_embedding_forward(
+@@ -158,6 +173,7 @@ def _patched_linear_attn_forward(
+         self.A_log,
+         self.dt_bias,
+         local_num_v_heads,
++        keep_grouped_qk=pcp is not None and pcp.world_size > 1,
+     )
+ 
+     if use_recurrent:
+@@ -188,7 +204,28 @@ def _patched_linear_attn_forward(
+         core_attn_out = core_attn_out.reshape(batch_size, seq_len, local_num_v_heads, self.head_v_dim)
+     core_attn_out = core_attn_out.reshape(batch_size * seq_len, -1)
+     output = self.out_proj(core_attn_out)
+-    return output.reshape(batch_size, seq_len, -1)
++    output = output.reshape(batch_size, seq_len, -1)
++    if pcp is not None and pcp.world_size > 1:
++        output = pcp.all_reduce(output)
++        output = self.tp_group.all_reduce(output)
++        output = pcp.slice(output, dim=1)
++    return output
++
++
++def pipeline_text_forward(self, input_ids=None, inputs_embeds=None, position_ids=None, **kwargs):
++    """Carry all HC streams across PP boundaries; mix them only on the last stage."""
++    stage = self.pipeline_stage
++    if stage.is_first:
++        hidden = self.embed_tokens(input_ids).repeat(1, 1, self.config.hc_count)
++    else:
++        hidden = inputs_embeds
++    rope_positions = position_ids.unsqueeze(0).expand(3, -1, -1)
++    embeddings = self.rotary_emb(hidden, rope_positions)
++    for layer in self.layers:
++        hidden = layer(hidden, embeddings, ple_input_ids=input_ids, **kwargs)
++    if stage.is_last:
++        hidden = self.hyper_connection_mixer(hidden)
++    return (hidden,)
+ 
+ 
+ def _patched_reverse_embedding(self, inputs_embeds: torch.Tensor) -> torch.Tensor:
+@@ -249,6 +286,7 @@ def _patched_ngram_embedding_forward(
      self,
      input_ids: torch.Tensor,
      past_key_values=None,
@@ -200,7 +1699,7 @@ index ba28a24a..c109f31e 100644
  ) -> torch.Tensor:
      """N-gram hash rerouted to the ``qwen4_ngram_hash`` meta op.
  
-@@ -269,6 +277,11 @@ def _patched_ngram_embedding_forward(
+@@ -269,6 +307,11 @@ def _patched_ngram_embedding_forward(
          self.heads_per_ngram,
          self.eos_token_id,
      )
@@ -212,7 +1711,7 @@ index ba28a24a..c109f31e 100644
      return self.ngram_embedding(ngram_ids).flatten(-2)
  
  
-@@ -278,6 +291,7 @@ def _patched_ple_forward(
+@@ -278,6 +321,7 @@ def _patched_ple_forward(
      input_ids: torch.Tensor,
      past_key_values=None,
      conv_mask: torch.Tensor | None = None,
@@ -220,66 +1719,840 @@ index ba28a24a..c109f31e 100644
  ) -> torch.Tensor:
      """PLE layer rerouted to qwen4 meta ops (official ``Qwen4ExpTextPLELayer``).
  
-@@ -343,13 +357,17 @@ def _patch_qwen4_exp_qsa_attention(model, text_config):
-     if model.parallel_group_manager is not None and model.parallel_group_manager.tp_group is not None:
-         tp_size = model.parallel_group_manager.tp_group.world_size
-         tp_rank = model.parallel_group_manager.tp_group.rank_in_group
--    if indexer_n_heads % tp_size != 0:
--        raise ValueError(
--            "Qwen4Exp QSA indexer requires tp_size to divide indexer_n_heads "
--            f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
--        )
--    per_rank_indexer_heads = indexer_n_heads // tp_size
--    indexer_head_start = tp_rank * per_rank_indexer_heads
-+    if os.environ.get("TENSOR_CAST_REPLICATE_QSA_INDEXER", "1") == "1":
-+        per_rank_indexer_heads = indexer_n_heads
-+        indexer_head_start = 0
-+    else:
-+        if indexer_n_heads % tp_size != 0:
-+            raise ValueError(
-+                "Qwen4Exp QSA indexer requires tp_size to divide indexer_n_heads "
-+                f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
-+            )
-+        per_rank_indexer_heads = indexer_n_heads // tp_size
-+        indexer_head_start = tp_rank * per_rank_indexer_heads
+@@ -320,11 +364,16 @@ def _patched_ple_forward(
+     if conv_mask is not None:
+         gated_value = gated_value * conv_mask[:, :, None].to(gated_value.dtype)
+         gated_value_normed = gated_value_normed * conv_mask[:, :, None].to(gated_value_normed.dtype)
++    pcp = getattr(self, "pcp_group", None)
++    if pcp is not None and pcp.world_size > 1:
++        gated_value_normed = pcp.all_gather(gated_value_normed, dim=1)
+     conv_out = torch.ops.tensor_cast.qwen4_ple_short_conv(
+         gated_value_normed,
+         self.conv1d.kernel_size[0],
+         self.conv1d.dilation[0],
+     )
++    if pcp is not None and pcp.world_size > 1:
++        conv_out = pcp.slice(conv_out, dim=1)
+     return gated_value + conv_out
  
-     patched_count = 0
-     for _, module in list(model._inner.named_modules()):
+ 
+@@ -365,6 +414,7 @@ def _patch_qwen4_exp_qsa_attention(model, text_config):
+             compress_ratio=compress_ratio,
+             rotary_dim=rotary_dim,
+         )
++        inner.self_attn.pcp_group = getattr(model.parallel_group_manager, "pcp_group", None)
+         patched_count += 1
+     return patched_count
+ 
+@@ -403,6 +453,9 @@ def patch_method_for_qwen4_exp(model):
+     Qwen4ExpTextNGramEmbedding.forward = _patched_ngram_embedding_forward
+     Qwen4ExpTextPLELayer.forward = _patched_ple_forward
+     patched_count = _patch_qwen4_exp_qsa_attention(model, model.text_config)
++    for module in model._inner.modules():
++        if isinstance(module, Qwen4ExpTextPLELayer):
++            module.pcp_group = getattr(model.parallel_group_manager, "pcp_group", None)
+     _set_qwen4_exp_linear_attn_tp_size(model)
+     return patched_count
+ 
 diff --git a/tensor_cast/transformers/builtin_model/qwen4_moe.py b/tensor_cast/transformers/builtin_model/qwen4_moe.py
-index f8675215..7412ee05 100644
---- a/tensor_cast/transformers/builtin_model/qwen4_moe.py
+new file mode 100644
+index 00000000..6e8d1ca1
+--- /dev/null
 +++ b/tensor_cast/transformers/builtin_model/qwen4_moe.py
-@@ -40,6 +40,8 @@ marker keeps transformers on 5.16, which is fine: only this profile is
- unavailable there.
- """
- 
-+import os
+@@ -0,0 +1,202 @@
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY
++# KIND, EITHER EXPRESS OR IMPLIED, INCLUDING NON-INFRINGEMENT, MERCHANTABILITY
++# OR FIT FOR A PARTICULAR PURPOSE. See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
 +
++"""qwen4_moe (official Qwen4, e.g. ``Qwen/Qwen4-35B-A3B``) TensorCast adapter.
++
++The official release is the renamed, structurally identical successor of the
++pre-release ``qwen4_exp`` module (HF test suite: "essentially the same as
++Qwen4 Exp").  text_config fields (``indexer_*`` QSA quartet, GDN linear
++attention, ``hc_count``/``hc_lowrank`` hyper-connections, PLE + n-gram
++hashing, sigmoid output gate) match ``qwen4_exp`` one-to-one, and
++``configuration_qwen4_moe`` normalises the checkpoint's ``full_attention``
++layer-type entries into ``indexed_attention`` internally.
++
++Isolation contract (do not regress Qwen3.8 / qwen4_exp):
++
++- this module never mutates anything owned by the qwen4_exp adapter; the
++  qwen4_exp profile stays registered exactly as before;
++- the class-agnostic patch bodies (they only touch ``self`` attributes and
++  tensor_cast meta ops) are imported read-only from :mod:`.qwen4_exp` and
++  *assigned* to the ``Qwen4MoeText*`` classes here;
++- the QSA wrapper patch and the profile registration are local to this file
++  and match layers by the ``Qwen4MoeTextDecoderLayer`` class name;
++- monkey patches are applied to ``transformers.models.qwen4_moe`` classes
++  only, so qwen4_exp models keep their own (unpatched-by-this-file) classes.
++
++transformers < 5.26 does not ship ``transformers.models.qwen4_moe``; on those
++environments this profile is registered but unusable (the patch method fails
++with a clear ImportError at patch time).  On Python 3.10 the dependency
++marker keeps transformers on 5.16, which is fine: only this profile is
++unavailable there.
++"""
++
++import torch
++
++from ...layers.qwen4_exp_attention import Qwen4ExpQSAAttentionWrapper
++from ...model_config import MoEFieldNames
++from ..custom_model_registry import (
++    ModelProfile,
++    register_model_profile,
++    resolve_visual_config,
++)
++
++# Read-only reuse of class-agnostic patch bodies from the Qwen3.8 adapter.
++from .qwen4_exp import (
++    _patched_gated_residual_forward,
++    _patched_linear_attn_forward,
++    _patched_ngram_embedding_forward,
++    _patched_ple_forward,
++    _patched_reverse_embedding,
++    _set_qwen4_exp_linear_attn_tp_size,
++)
++
++QWEN4_MOE_DECODER_LAYER_NAME = "Qwen4MoeTextDecoderLayer"
++QWEN4_MOE_VISUAL_CONFIG = resolve_visual_config({})
++
++
++# --- transformers 5.26 call-signature adapters -----------------------------
++# The reused qwen4_exp patch bodies were written against the 5.16 call
++# contract.  transformers 5.26 renamed the cache kwarg (past_key_values ->
++# cache) and threads extra kwargs (e.g. output_hidden_states) into the
++# decoder-layer submodule calls, so the Moe assignments go through thin
++# local wrappers that translate the new contract onto the reused bodies.
++
++def _patched_linear_attn_forward_moe(
++    self,
++    hidden_states: torch.Tensor,
++    cache_params=None,
++    cache_position=None,
++    attention_mask=None,
++    cache=None,
++    **kwargs,
++):
++    if cache_params is None:
++        cache_params = cache
++    return _patched_linear_attn_forward(
++        self, hidden_states, cache_params, cache_position, attention_mask, **kwargs
++    )
++
++
++def _patched_ngram_embedding_forward_moe(
++    self,
++    input_ids: torch.Tensor,
++    past_key_values=None,
++    **kwargs,
++):
++    return _patched_ngram_embedding_forward(self, input_ids, past_key_values)
++
++
++def _patched_ple_forward_moe(
++    self,
++    hidden_states: torch.Tensor,
++    input_ids: torch.Tensor,
++    past_key_values=None,
++    conv_mask: torch.Tensor | None = None,
++    **kwargs,
++):
++    return _patched_ple_forward(self, hidden_states, input_ids, past_key_values, conv_mask)
++
++
++def _patch_qwen4_moe_qsa_attention(model, text_config):
++    hidden_size = text_config.hidden_size
++    head_dim = getattr(text_config, "head_dim", hidden_size // text_config.num_attention_heads)
++    indexer_n_heads = text_config.indexer_n_heads
++    indexer_kv_heads = getattr(text_config, "indexer_kv_heads", 1)
++    indexer_head_dim = text_config.indexer_head_dim
++    token_budget = text_config.indexer_budget
++    compress_ratio = text_config.indexer_compress_ratio
++    rotary_dim = int(head_dim * getattr(text_config, "partial_rotary_factor", 1.0))
++
++    # The QSA indexer stays replicated across TP ranks, matching HF and qwen4_exp.
++    patched_count = 0
++    for _, module in list(model._inner.named_modules()):
++        if type(module).__name__ != QWEN4_MOE_DECODER_LAYER_NAME:
++            continue
++        inner = module
++        while hasattr(inner, "_inner"):
++            inner = inner._inner
++        self_attn = getattr(inner, "self_attn", None)
++        if self_attn is None or isinstance(self_attn, Qwen4ExpQSAAttentionWrapper):
++            continue
++
++        inner.self_attn = Qwen4ExpQSAAttentionWrapper(
++            original_module=self_attn,
++            hidden_size=hidden_size,
++            head_dim=head_dim,
++            indexer_n_heads=indexer_n_heads,
++            indexer_kv_heads=indexer_kv_heads,
++            indexer_head_dim=indexer_head_dim,
++            token_budget=token_budget,
++            compress_ratio=compress_ratio,
++            rotary_dim=rotary_dim,
++        )
++        patched_count += 1
++    return patched_count
++
++
++def patch_method_for_qwen4_moe(model):
++    from transformers.models.qwen4_moe.modeling_qwen4_moe import (
++        Qwen4MoeModel,
++        Qwen4MoeTextGatedDeltaNet,
++        Qwen4MoeTextGatedResidual,
++        Qwen4MoeTextModel,
++        Qwen4MoeTextNGramEmbedding,
++        Qwen4MoeTextPLELayer,
++    )
++
++    original_get_placeholder_mask = Qwen4MoeModel.get_placeholder_mask
++
++    def _patched_get_placeholder_mask(self, *args, **kwargs):
++        # In meta/simulation runs, HF strict image/video_features-vs-token-count
++        # checks call Tensor.item() on meta tensors; skip them by forcing the
++        # features to None (the placeholder masks are still computed from
++        # input_ids, which is all masked_scatter needs).
++        kwargs["image_features"] = None
++        kwargs["video_features"] = None
++        return original_get_placeholder_mask(self, *args, **kwargs)
++
++    # Model-specific monkey patches required for TensorCast simulation
++    # (Qwen4MoeText* classes only; qwen4_exp classes are untouched):
++    # - GDN op routing onto linear_attn meta ops (compile/meta stability)
++    # - QSA attention wrapper (indexer loops + HF Cache -> paged meta ops)
++    # - reverse_embedding meta-safe fallback
++    # - HC mixer / N-gram hash / PLE fused kernels (qwen4_* meta ops)
++    # - VL placeholder-mask relaxation for meta execution
++    Qwen4MoeModel.get_placeholder_mask = _patched_get_placeholder_mask
++    Qwen4MoeTextGatedDeltaNet.forward = _patched_linear_attn_forward_moe
++    Qwen4MoeTextModel.reverse_embedding = _patched_reverse_embedding
++    Qwen4MoeTextGatedResidual.forward = _patched_gated_residual_forward
++    Qwen4MoeTextNGramEmbedding.forward = _patched_ngram_embedding_forward_moe
++    Qwen4MoeTextPLELayer.forward = _patched_ple_forward_moe
++    patched_count = _patch_qwen4_moe_qsa_attention(model, model.text_config)
++    _set_qwen4_exp_linear_attn_tp_size(model)
++    return patched_count
++
++
++register_model_profile(
++    ModelProfile(
++        model_type="qwen4_moe",
++        moe_module_name="Qwen4MoeTextSparseMoeBlock",
++        moe_gate_returns_raw_logits=False,
++        moe_num_experts_key=["text_config", "num_experts"],
++        moe_field_names_override=MoEFieldNames(
++            shared_experts="shared_expert",
++            shared_experts_gate="shared_expert_gate",
++        ),
++        # Same TP plan (Qwen3.5-style four independent linear-attention
++        # in-projections) and MoE gate 3-tuple contract as qwen4_exp.
++        model_family="qwen3_5",
++        patch_method=patch_method_for_qwen4_moe,
++        **QWEN4_MOE_VISUAL_CONFIG,
++    )
++)
+diff --git a/tensor_cast/transformers/transformations.py b/tensor_cast/transformers/transformations.py
+index 3b26b9af..bbec0225 100644
+--- a/tensor_cast/transformers/transformations.py
++++ b/tensor_cast/transformers/transformations.py
+@@ -1016,9 +1016,14 @@ def shard_model_by_tp(
+                         f"linear_num_value_heads, but got {linear_num_value_heads} and {tp_group.world_size}."
+                     )
+ 
++                pcp_gdn = (
++                    self.hf_config.model_type == "qwen4_exp"
++                    and self.model_config.parallel_config.prefill_context_parallel_size > 1
++                )
++                head_group = self.parallel_group_manager.gdn_head_group if pcp_gdn else tp_group
+                 linear_attn_col_params = {
+-                    "tp_group": tp_group,
+-                    "global_tp_group": tp_group,
++                    "tp_group": head_group,
++                    "global_tp_group": head_group,
+                 }
+                 qkv_head_num = 2 * linear_num_key_heads + linear_num_value_heads
+                 for prefix in layer_prefixes:
+@@ -1039,10 +1044,10 @@ def shard_model_by_tp(
+                                 tp_plan_module_path(prefix, "linear_attn.out_proj"): (
+                                     ROWWISE_LINEAR,
+                                     {
+-                                        "tp_group": o_proj_tp_group,
+-                                        "global_tp_group": tp_group,
++                                        "tp_group": head_group if pcp_gdn else o_proj_tp_group,
++                                        "global_tp_group": head_group,
+                                         "head_num": linear_num_value_heads,
+-                                        "reduce_output": True,
++                                        "reduce_output": not pcp_gdn,
+                                     },
+                                 ),
+                             }
+@@ -1069,10 +1074,10 @@ def shard_model_by_tp(
+                                 tp_plan_module_path(prefix, "linear_attn.out_proj"): (
+                                     ROWWISE_LINEAR,
+                                     {
+-                                        "tp_group": o_proj_tp_group,
+-                                        "global_tp_group": tp_group,
++                                        "tp_group": head_group if pcp_gdn else o_proj_tp_group,
++                                        "global_tp_group": head_group,
+                                         "head_num": linear_num_value_heads,
+-                                        "reduce_output": True,
++                                        "reduce_output": not pcp_gdn,
+                                     },
+                                 ),
+                             }
+diff --git a/tests/regression/tensor_cast/test_a5_qwen_calibration.py b/tests/regression/tensor_cast/test_a5_qwen_calibration.py
+new file mode 100644
+index 00000000..0df58deb
+--- /dev/null
++++ b/tests/regression/tensor_cast/test_a5_qwen_calibration.py
+@@ -0,0 +1,58 @@
++# -------------------------------------------------------------------------
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2.
++# You may obtain a copy of Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
++# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
++# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
++# See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
++"""Unit tests for Ascend A5 physical work accounting and 425T/486T roofline bounds."""
++
++import pytest
++
++from tensor_cast.performance_model.a5_qwen_calibration import (
++    SCALE_425T_TO_486T,
++    SPECS,
++    a5_qwen_work,
++    estimate_us,
++    scale_measured_to_486t_us,
++)
++
++
++def test_gdn_decode_state_reused_not_multiplied_by_mtp_steps():
++    w = a5_qwen_work("Q4", 3, 16896, 102, decode=True)
++    # Single state read (4 bytes * 102 seq * 32 v_heads * 128 * 128) is much smaller than unmerged alternate
++    assert w["GDN"].alternate > 2.5 * w["GDN"].payload
++    assert w["GDN"].flops == 6.0 * (102 * 3) * 32 * 128 * 128
++
++
++def test_qsa_c4_halves_kv_payload_vs_c8():
++    w_c8 = a5_qwen_work("Q4", 3, 131584, 34, decode=True, kv_bytes=1.03125)["QSA"]
++    w_c4 = a5_qwen_work("Q4", 3, 131584, 34, decode=True, kv_bytes=0.53125)["QSA"]
++    assert w_c8.flops == w_c4.flops
++    assert w_c4.payload < w_c8.payload
++
++
++def test_indexer_replicated_under_tp():
++    w_tp1 = a5_qwen_work("Q38", 8192, 122880, 1, tp=1, ep=4, decode=False)["IndexScore"]
++    w_tp2 = a5_qwen_work("Q38", 8192, 122880, 1, tp=2, ep=4, decode=False)["IndexScore"]
++    assert w_tp1 == w_tp2
++
++
++def test_sku_scaling_and_invalid_inputs():
++    ref_486 = scale_measured_to_486t_us(405000.0)
++    assert ref_486 == pytest.approx(405000.0 / SCALE_425T_TO_486T)
++    w = a5_qwen_work("Q4", 8192, 8192, 1, decode=False)["DenseLinear"]
++    lim_425 = w.limits(SPECS["A5_425T_28C"]["FP8"], SPECS["A5_425T_28C"]["HBM"])
++    lim_486 = w.limits(SPECS["A5_486T_32C"]["FP8"], SPECS["A5_486T_32C"]["HBM"])
++    assert lim_486["roof_us"] < lim_425["roof_us"]
++    assert estimate_us(lim_486["roof_us"], 0.9) > lim_486["compute_us"]
++    with pytest.raises(ValueError):
++        estimate_us(100.0, 1.5)
+diff --git a/tests/regression/tensor_cast/test_hopper_qwen_calibration.py b/tests/regression/tensor_cast/test_hopper_qwen_calibration.py
+new file mode 100644
+index 00000000..9371cd6b
+--- /dev/null
++++ b/tests/regression/tensor_cast/test_hopper_qwen_calibration.py
+@@ -0,0 +1,53 @@
++# -------------------------------------------------------------------------
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2.
++# You may obtain a copy of Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
++# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
++# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
++# See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
++"""Guard the GPU work accounting and physical bounds on matched kernel times."""
++
++import pytest
++
++from tensor_cast.performance_model.hopper_qwen_calibration import estimate_us, qwen_work
++
++
++def test_score_scan_does_not_inflate_selected_attention():
++    short = qwen_work("Q4", 4, 16896, 9, decode=True)
++    long = qwen_work("Q4", 4, 131584, 9, decode=True)
++    assert short["QSA"] == long["QSA"]
++    assert short["IndexScore"].flops < long["IndexScore"].flops
++    assert short["QSA"].flops == 4 * 16 * 256 * 9 * (2048 * 4 + 6)
++    assert long["QSA"].alternate > long["QSA"].payload
++
++
++def test_tp4_experts_and_projections():
++    main = qwen_work("Q38", 8192, 131072, 1, decode=False)
++    assert main["GMM1"].flops == 2 * 20480 * 2560 * 1280
++    assert main["GMM2"].flops == 2 * 20480 * 640 * 2560
++    assert main["GDN_out"].flops == 2 * 8192 * 1536 * 2560
++
++
++def test_padded_batch_and_state_reuse():
++    main = qwen_work("Q4", 4, 131584, 10, decode=True)
++    logical = qwen_work("Q4", 4, 131584, 9, decode=True)
++    assert main["GDN"].flops * 9 == logical["GDN"].flops * 10
++    assert main["GDN"].alternate - main["GDN"].payload == 3 * 10 * 32 * 128 * 128 * 4
++    assert main["GMM1"].payload < main["GMM1"].alternate
++
++
++def test_compute_bound_and_invalid_efficiency():
++    w = qwen_work("Q4", 8192, 8192, 1, decode=False)["GDN_in"]
++    limits = w.limits(148, 4)
++    assert limits["roof_us"] == pytest.approx(2785.92257, rel=1e-5)
++    assert estimate_us(limits["roof_us"], 0.9) > limits["compute_us"]
++    with pytest.raises(ValueError):
++        estimate_us(95, 1.5)
+diff --git a/tests/regression/tensor_cast/test_qsa_sparse_attention.py b/tests/regression/tensor_cast/test_qsa_sparse_attention.py
+index 0778f06d..a8f75203 100644
+--- a/tests/regression/tensor_cast/test_qsa_sparse_attention.py
++++ b/tests/regression/tensor_cast/test_qsa_sparse_attention.py
+@@ -85,7 +85,7 @@ def test_qsa_is_prefill_request():
+     assert _qsa_is_prefill_request(1, 0, None) is False
+ 
+ 
+-def test_qsa_indexer_decode_reads_raw_keys_and_compresses_in_kernel():
++def test_qsa_indexer_decode_reads_compressed_cache_entries():
+     batch_size = 8
+     seq_len = 4336  # context 4335 + 1 decode token
+     num_index_heads = 4
+@@ -111,12 +111,11 @@ def test_qsa_indexer_decode_reads_raw_keys_and_compresses_in_kernel():
+     s = idx_q.element_size()
+     expected_mma = 2 * batch_size * 1 * num_index_heads * num_blocks * head_dim
+     expected_head_reduce = batch_size * 1 * num_index_heads * num_blocks
+-    # FP32 mean-pool of compress_ratio raw key vectors per micro-block.
+-    expected_compress_gp = batch_size * num_blocks * compress_ratio * head_dim
+     expected_topk_gp = 9 * batch_size * num_blocks  # c_topk = ceil(log2(512)) = 9
+-    # The cache stores per-token raw keys (official update_indexer
+-    # semantics): the kernel reads all B_n * c raw vectors and mean-pools.
+-    expected_k_read_bytes = batch_size * num_blocks * compress_ratio * head_dim * s
++    # The indexer cache is pre-pooled (aclnnLightningIndexerV2 consumes
++    # k_compressed [B, T // c, D]): one B_n * D entry read per request, no
++    # raw per-token key read and no in-kernel mean-pool charge.
++    expected_k_read_bytes = batch_size * num_blocks * head_dim * s
+     expected_bytes = (
+         idx_q.numel() * s
+         + expected_k_read_bytes
+@@ -126,12 +125,14 @@ def test_qsa_indexer_decode_reads_raw_keys_and_compresses_in_kernel():
+     )
+     assert breakdown == {
+         "mma_total": expected_mma,
+-        "gp_total": expected_head_reduce + expected_compress_gp + expected_topk_gp,
++        "gp_total": expected_head_reduce + expected_topk_gp,
+         "bytes_total": expected_bytes,
++        "quantized": False,
++        "quant_gp": 0,
+     }
+-    # QSA saving vs a token-granularity indexer: the raw K *read* covers every
+-    # token once, but scoring MMA scales with the compressed block count.
+-    assert expected_k_read_bytes == batch_size * seq_len * head_dim * s
++    # QSA saving vs a token-granularity indexer: the K read scales with the
++    # compressed block count, and so does the scoring MMA.
++    assert expected_k_read_bytes == batch_size * (seq_len / compress_ratio) * head_dim * s
+     assert expected_mma < 2 * batch_size * 1 * num_index_heads * seq_len * head_dim
+ 
+ 
+@@ -161,13 +162,12 @@ def test_qsa_indexer_prefill_scores_compressed_blocks():
+     expected_mma = 2 * query_length * num_index_heads * num_blocks * head_dim
+     expected_gp = (
+         query_length * num_index_heads * num_blocks  # head-mean reduce
+-        + num_blocks * compress_ratio * head_dim  # FP32 mean-pool compression
+         + 3 * query_length * num_blocks  # c_topk = ceil(log2(8)) = 3
+     )
+     s = idx_q.element_size()
+     expected_bytes = (
+         idx_q.numel() * s
+-        + num_blocks * compress_ratio * head_dim * s  # raw per-token key read
++        + num_blocks * head_dim * s  # pre-pooled compressed cache entry read
+         + 4 * query_length * num_index_heads * num_blocks
+         + 4 * query_length * num_blocks
+         + 4 * query_length * topk_blocks
+@@ -176,6 +176,8 @@ def test_qsa_indexer_prefill_scores_compressed_blocks():
+         "mma_total": expected_mma,
+         "gp_total": expected_gp,
+         "bytes_total": expected_bytes,
++        "quantized": False,
++        "quant_gp": 0,
+     }
+ 
+ 
+@@ -206,7 +208,14 @@ def test_qsa_sparse_attention_decode_caps_kv_at_budget():
+     )
+ 
+     attended_tokens = min(seq_len, topk_blocks * compress_ratio)  # budget 2048 < seq
+-    expected_mma = 4 * batch_size * num_q_heads * attended_tokens * head_dim
++    candidate_blocks = seq_len // compress_ratio  # 1084 visible micro-blocks
++    # Ideal selected-only MMA plus the decode-only candidate-block scan term
++    # (2 * N_q * candidates * D): the fused kernel scores every visible
++    # candidate micro-block once per query head.
++    expected_mma = (
++        4 * batch_size * num_q_heads * attended_tokens * head_dim
++        + 2 * batch_size * num_q_heads * candidate_blocks * head_dim
++    )
+     expected_gp = 6 * batch_size * num_q_heads * attended_tokens
+     s = query.element_size()
+     # Decode KV read is capped by the selected capacity, and topk indices are
+@@ -320,6 +329,50 @@ def test_qsa_indexer_perf_properties_use_input_dtype():
+     assert properties.memory_readwrite_bytes > 0
+ 
+ 
++def test_qsa_indexer_quantized_bills_int8_mma():
++    """W4A8 runs dispatch aclnnQuantLightningIndexerV2: INT8 score MMA."""
++    idx_q = torch.empty(1, 4, 128, dtype=torch.bfloat16, device="meta")
++    idx_k_cache = torch.empty(1084, 1, 128, dtype=torch.bfloat16, device="meta")
++    seq_lens = torch.empty(1, dtype=torch.long, device="meta")
++    query_lens = torch.empty(1, dtype=torch.long, device="meta")
++    block_table = torch.empty(1, 1, dtype=torch.long, device="meta")
++    output = torch.empty(1, 512, dtype=torch.int32, device="meta")
++
++    def _properties(quantized: bool):
++        info = OpInvokeInfo(
++            torch.ops.tensor_cast.qsa_indexer.default,
++            (idx_q, idx_k_cache, seq_lens, query_lens, block_table),
++            {
++                "topk_blocks": 512,
++                "block_size": 1,
++                "compress_ratio": 4,
++                "seq_lens_values": [4336],
++                "query_lens_values": [1],
++                "is_decode_values": [True],
++                "quantized": quantized,
++            },
++            output,
++        )
++        return info.get_perf_properties()
++
++    quantized_props = _properties(True)
++    bf16_props = _properties(False)
++
++    # Quantized: the score MMA moves to the INT8 bucket (865e12 vs bf16
++    # 432e12); the bf16 bucket keeps only the head-reduce/top-k GP work and
++    # the query act-quant lands in fp32.
++    assert torch.int8 in quantized_props.compute_ops
++    assert quantized_props.compute_ops[torch.int8].mma_ops == bf16_props.compute_ops[torch.bfloat16].mma_ops
++    assert torch.float32 in quantized_props.compute_ops
++    assert quantized_props.compute_ops[torch.float32].gp_ops > 0
++    assert quantized_props.compute_ops[torch.bfloat16].mma_ops == 0
++    assert quantized_props.compute_ops[torch.bfloat16].gp_ops == bf16_props.compute_ops[torch.bfloat16].gp_ops
++    assert torch.int8 not in bf16_props.compute_ops
++    assert torch.float32 not in bf16_props.compute_ops
++    # Storage caliber is unchanged: same bytes either way.
++    assert quantized_props.memory_readwrite_bytes == bf16_props.memory_readwrite_bytes
++
++
+ def test_qsa_sparse_attention_perf_properties_are_registered():
+     query = torch.empty(8, 24 * 256, dtype=torch.float16, device="meta")
+     key_cache = torch.empty(1084, 4, 2, 256, dtype=torch.float16, device="meta")
+@@ -353,3 +406,68 @@ def test_qsa_sparse_attention_perf_properties_are_registered():
+     assert properties.compute_ops[torch.float16].mma_ops > 0
+     assert properties.compute_ops[torch.float16].gp_ops > 0
+     assert properties.memory_readwrite_bytes > 0
++
++
++def test_qsa_qk_norm_rope_meta_op_preserves_shapes():
++    num_tokens, num_q_heads, num_kv_heads, head_dim, rotary_dim = 16, 8, 2, 128, 64
++    query = torch.empty(num_tokens, num_q_heads, head_dim, dtype=torch.bfloat16, device="meta")
++    key = torch.empty(num_tokens, num_kv_heads, head_dim, dtype=torch.bfloat16, device="meta")
++    q_norm_weight = torch.empty(head_dim, dtype=torch.bfloat16, device="meta")
++    k_norm_weight = torch.empty(head_dim, dtype=torch.bfloat16, device="meta")
++    cos_sin = torch.empty(num_tokens, 2 * rotary_dim, dtype=torch.float32, device="meta")
++
++    query_out, key_out = torch.ops.tensor_cast.qsa_qk_norm_rope.default(
++        query,
++        key,
++        q_norm_weight,
++        k_norm_weight,
++        cos_sin,
++        rotary_dim=rotary_dim,
++        eps=1e-6,
++    )
++    assert query_out.shape == query.shape
++    assert query_out.dtype == query.dtype
++    assert key_out.shape == key.shape
++    assert key_out.dtype == key.dtype
++
++
++def test_qsa_qk_norm_rope_bills_single_pass_traffic():
++    """Fused norm+rope: one read + one write of q/k, no extra round-trips."""
++    num_tokens, num_q_heads, num_kv_heads, head_dim, rotary_dim = 16, 8, 2, 128, 64
++    query = torch.empty(num_tokens, num_q_heads, head_dim, dtype=torch.bfloat16, device="meta")
++    key = torch.empty(num_tokens, num_kv_heads, head_dim, dtype=torch.bfloat16, device="meta")
++    q_norm_weight = torch.empty(head_dim, dtype=torch.bfloat16, device="meta")
++    k_norm_weight = torch.empty(head_dim, dtype=torch.bfloat16, device="meta")
++    cos_sin = torch.empty(num_tokens, 2 * rotary_dim, dtype=torch.float32, device="meta")
++    outputs = (torch.empty_like(query), torch.empty_like(key))
++
++    info = OpInvokeInfo(
++        torch.ops.tensor_cast.qsa_qk_norm_rope.default,
++        (query, key, q_norm_weight, k_norm_weight, cos_sin),
++        {
++            "rotary_dim": rotary_dim,
++            "eps": 1e-6,
++        },
++        outputs,
++    )
++
++    properties = info.get_perf_properties()
++
++    s = query.element_size()
++    expected_reads = (
++        query.numel() * s  # one q read
++        + key.numel() * s  # one k read
++        + q_norm_weight.numel() * s
++        + k_norm_weight.numel() * s
++        + cos_sin.numel() * 4
++    )
++    expected_writes = (query.numel() + key.numel()) * s
++    assert properties.memory_read_bytes == expected_reads
++    assert properties.memory_write_bytes == expected_writes
++
++    # GP: RMSNorm 5 ops/element (q and k) + rope 3 ops/rotated element.
++    rotated_q = num_tokens * num_q_heads * rotary_dim
++    rotated_k = num_tokens * num_kv_heads * rotary_dim
++    expected_gp = 5 * (query.numel() + key.numel()) + 3 * (rotated_q + rotated_k)
++    assert properties.compute_ops[torch.float32].gp_ops == expected_gp
++    assert properties.compute_ops[torch.float32].mma_ops == 0
+diff --git a/tests/regression/tensor_cast/test_qwen4_exp_profile.py b/tests/regression/tensor_cast/test_qwen4_exp_profile.py
+index 8078f08d..b5b3b5c8 100644
+--- a/tests/regression/tensor_cast/test_qwen4_exp_profile.py
++++ b/tests/regression/tensor_cast/test_qwen4_exp_profile.py
+@@ -22,6 +22,9 @@ from types import SimpleNamespace
  import torch
  
- from ...layers.qwen4_exp_attention import Qwen4ExpQSAAttentionWrapper
-@@ -122,13 +124,17 @@ def _patch_qwen4_moe_qsa_attention(model, text_config):
-     if model.parallel_group_manager is not None and model.parallel_group_manager.tp_group is not None:
-         tp_size = model.parallel_group_manager.tp_group.world_size
-         tp_rank = model.parallel_group_manager.tp_group.rank_in_group
--    if indexer_n_heads % tp_size != 0:
--        raise ValueError(
--            "Qwen4Moe QSA indexer requires tp_size to divide indexer_n_heads "
--            f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
--        )
--    per_rank_indexer_heads = indexer_n_heads // tp_size
--    indexer_head_start = tp_rank * per_rank_indexer_heads
-+    if os.environ.get("TENSOR_CAST_REPLICATE_QSA_INDEXER", "1") == "1":
-+        per_rank_indexer_heads = indexer_n_heads
-+        indexer_head_start = 0
-+    else:
-+        if indexer_n_heads % tp_size != 0:
-+            raise ValueError(
-+                "Qwen4Moe QSA indexer requires tp_size to divide indexer_n_heads "
-+                f"exactly, but got indexer_n_heads={indexer_n_heads} and tp_size={tp_size}."
-+            )
-+        per_rank_indexer_heads = indexer_n_heads // tp_size
-+        indexer_head_start = tp_rank * per_rank_indexer_heads
- 
-     patched_count = 0
-     for _, module in list(model._inner.named_modules()):
+ from tensor_cast.layers.qwen4_exp_attention import Qwen4ExpQSAAttentionWrapper
++from tensor_cast.model_config import ParallelConfig
++from tensor_cast.parallel_group import ParallelGroupManager
++from tensor_cast.pipeline_parallel import build_stage_parallel_config
+ from tensor_cast.transformers.builtin_model.qwen4_exp import (
+     _patch_qwen4_exp_qsa_attention,
+     _set_qwen4_exp_linear_attn_tp_size,
+@@ -230,3 +233,20 @@ def test_set_linear_attn_tp_size_validates_head_divisibility():
+         assert "num_k_heads" in str(exc)
+     else:
+         raise AssertionError("tp_size=3 must not divide num_k_heads=16")
++
++
++def test_pp4_pcp2_tp2_rank_domains():
++    config = ParallelConfig(
++        world_size=16, rank=11, tensor_parallel_size=2, pipeline_parallel_size=4, prefill_context_parallel_size=2
++    )
++    assert config.data_parallel_size == 1
++    groups = ParallelGroupManager(config)
++    assert groups.tp_group.rank_group == [10, 11]
++    assert groups.pcp_group.rank_group == [9, 11]
++    assert groups.gdn_head_group.rank_group == [8, 9, 10, 11]
++
++    stage = build_stage_parallel_config(config, 4, stage_id=2)
++    groups = ParallelGroupManager(stage)
++    assert stage.data_parallel_size == 1
++    assert groups.pcp_group.rank_group == [1, 3]
++    assert groups.tp_group.rank_group == [2, 3]
+diff --git a/tests/regression/tensor_cast/test_qwen4_moe_e2e.py b/tests/regression/tensor_cast/test_qwen4_moe_e2e.py
+new file mode 100644
+index 00000000..cb656314
+--- /dev/null
++++ b/tests/regression/tensor_cast/test_qwen4_moe_e2e.py
+@@ -0,0 +1,172 @@
++# -------------------------------------------------------------------------
++# This file is part of the MindStudio project.
++# Copyright (c) 2026 Huawei Technologies Co.,Ltd.
++#
++# MindStudio is licensed under Mulan PSL v2.
++# You can use this software according to the terms and conditions of the Mulan PSL v2 at:
++#
++#          http://license.coscl.org.cn/MulanPSL2
++#
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY
++# KIND, EITHER EXPRESS OR IMPLIED, INCLUDING NON-INFRINGEMENT, MERCHANTABILITY
++# OR FIT FOR A PARTICULAR PURPOSE. See the Mulan PSL v2 for more details.
++# -------------------------------------------------------------------------
++
++"""End-to-end checks for the official ``qwen4_moe`` adapter (Qwen4 release).
++
++Mirrors the qwen4_exp e2e scope on the renamed ``Qwen4MoeText*`` classes:
++profile registration, the patched GDN forward on the meta device, and the QSA
++attention wrapper forward. Isolation is asserted by keeping the qwen4_exp
++suite green with this profile registered (see test_qwen4_exp_e2e.py).
++
++Skipped automatically when transformers < 5.26 (no qwen4_moe module).
++"""
++
++from types import SimpleNamespace
++
++import pytest
++import torch
++
++pytest.importorskip("transformers", minversion="5.26")
++qwen4_moe_modeling = pytest.importorskip("transformers.models.qwen4_moe.modeling_qwen4_moe")
++
++# Imports gated by importorskip above must stay below it (E402 suppressed).
++from transformers.models.qwen4_moe.configuration_qwen4_moe import Qwen4MoeTextConfig  # noqa: E402
++
++from tensor_cast.layers.qwen4_exp_attention import Qwen4ExpQSAAttentionWrapper  # noqa: E402
++from tensor_cast.transformers.builtin_model.qwen4_moe import (  # noqa: E402
++    _patched_linear_attn_forward,
++    QWEN4_MOE_DECODER_LAYER_NAME,
++    patch_method_for_qwen4_moe,
++)
++from tensor_cast.transformers.custom_model_registry import get_model_profile  # noqa: E402
++
++# Small architecture mirroring the official Qwen4-35B-A3B config at reduced
++# scale (same field set as the qwen4_exp op-level tests).
++CONFIG_KWARGS = dict(
++    hidden_size=64,
++    num_hidden_layers=4,
++    num_attention_heads=4,
++    num_key_value_heads=2,
++    head_dim=16,
++    rms_norm_eps=1e-6,
++    attention_bias=False,
++    attention_dropout=0.0,
++    output_gate_type="sigmoid",
++    rope_parameters={"rope_type": "default", "rope_theta": 1e7, "partial_rotary_factor": 0.5},
++    indexer_n_heads=4,
++    indexer_kv_heads=1,
++    indexer_head_dim=16,
++    indexer_budget=8,
++    indexer_compress_ratio=4,
++    vocab_size=1000,
++    eos_token_id=99,
++    ngram_size=3,
++    heads_per_ngram=2,
++    ngram_vocab_size_base=100,
++    make_ngram_vocab_size_divisible_by=8,
++    ple_embed_dim=32,
++    ple_conv_kernel_size=4,
++    hc_count=4,
++    num_experts=8,
++    num_experts_per_tok=2,
++    moe_intermediate_size=16,
++    shared_expert_intermediate_size=16,
++    max_position_embeddings=256,
++)
++
++
++def _official_config():
++    return Qwen4MoeTextConfig(**CONFIG_KWARGS)
++
++
++class TestProfileRegistration:
++    def test_profile_registered_for_official_model_type(self):
++        profile = get_model_profile("qwen4_moe")
++        assert profile is not None
++        assert profile.moe_module_name == "Qwen4MoeTextSparseMoeBlock"
++        assert profile.model_family == "qwen3_5"
++        assert profile.patch_method is patch_method_for_qwen4_moe
++
++    def test_official_text_config_normalises_full_attention(self):
++        # The released checkpoint json writes "full_attention" entries for the
++        # QSA layers; configuration_qwen4_moe must normalise them so the QSA
++        # wrapper patch (which keys off the indexer fields, not layer strings)
++        # and the official forward see consistent layer types.
++        config = Qwen4MoeTextConfig(
++            **CONFIG_KWARGS,
++            layer_types=["linear_attention", "full_attention", "linear_attention", "full_attention"],
++        )
++        assert set(config.layer_types) <= {"linear_attention", "indexed_attention"}
++
++
++class TestPatchedGatedDeltaNetForward:
++    def _run_patched(self, hidden_states):
++        saved = qwen4_moe_modeling.Qwen4MoeTextGatedDeltaNet.forward
++        qwen4_moe_modeling.Qwen4MoeTextGatedDeltaNet.forward = _patched_linear_attn_forward
++        try:
++            config = _official_config()
++            gdn = qwen4_moe_modeling.Qwen4MoeTextGatedDeltaNet(config, layer_idx=0).to("meta")
++            return gdn(hidden_states)
++        finally:
++            qwen4_moe_modeling.Qwen4MoeTextGatedDeltaNet.forward = saved
++
++    @pytest.mark.parametrize("batch,seq_len", [(2, 13), (1, 1), (2, 7)])
++    def test_prefill_shapes_match_hidden_states(self, batch, seq_len):
++        out = self._run_patched(torch.empty(batch, seq_len, 64, device="meta"))
++        assert out.shape == (batch, seq_len, 64)
++
++
++class TestQsaAttentionWrapperForward:
++    def _make_wrapper(self):
++        config = _official_config()
++        official = qwen4_moe_modeling.Qwen4MoeTextAttention(config, layer_idx=0)
++        wrapper = Qwen4ExpQSAAttentionWrapper(
++            official,
++            hidden_size=config.hidden_size,
++            head_dim=config.head_dim,
++            indexer_n_heads=config.indexer_n_heads,
++            indexer_kv_heads=config.indexer_kv_heads,
++            indexer_head_dim=config.indexer_head_dim,
++            token_budget=config.indexer_budget,
++            compress_ratio=config.indexer_compress_ratio,
++            rotary_dim=int(config.head_dim * config.rope_parameters["partial_rotary_factor"]),
++        )
++        assert wrapper.index_qk_linear is not None  # fused indexer projection moved local
++        assert official.indexer.index_qk_proj is wrapper.index_qk_linear
++        return wrapper.to("meta")
++
++    @staticmethod
++    def _attention_meta(batch, seq_len):
++        return SimpleNamespace(
++            seq_lens=torch.full((batch,), seq_len),
++            query_lens=torch.full((batch,), seq_len),
++            block_table_tensor=torch.zeros(batch, seq_len, dtype=torch.long),
++            slot_mapping=torch.zeros(batch * seq_len, dtype=torch.long),
++            seq_lens_values=None,
++            query_lens_values=None,
++            is_decode_values=None,
++        )
++
++    def test_forward_without_caches(self):
++        wrapper = self._make_wrapper()
++        batch, seq_len = 2, 13
++        rotary_dim = 8
++        cos = torch.empty(batch, seq_len, rotary_dim, device="meta")
++        sin = torch.empty(batch, seq_len, rotary_dim, device="meta")
++        out = wrapper(
++            torch.empty(batch, seq_len, 64, device="meta"),
++            (cos, sin),
++            None,
++            None,
++            attention_meta=self._attention_meta(batch, seq_len),
++        )
++        assert isinstance(out, tuple)
++        assert out[0].shape == (batch, seq_len, 64)
++        assert out[1] is None
++
++    def test_decoder_layer_name_matches_official_class(self):
++        # The QSA patch matches layers by class name; keep it in lockstep with
++        # the official modeling module.
++        layer_class = getattr(qwen4_moe_modeling, QWEN4_MOE_DECODER_LAYER_NAME, None)
++        assert layer_class is not None

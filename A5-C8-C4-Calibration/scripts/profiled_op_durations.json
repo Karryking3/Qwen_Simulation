@@ -1,0 +1,4006 @@
+{
+  "Q4": {
+    "./P/16384": {
+      "ranks": 1,
+      "steps": 6.0,
+      "ops": {
+        "TextGatedResidual": {
+          "per_step_ms": 44.11,
+          "calls_per_step": 84.0,
+          "avg_us": 525.11
+        },
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 35.469,
+          "calls_per_step": 11.0,
+          "avg_us": 3224.48
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 34.407,
+          "calls_per_step": 82.0,
+          "avg_us": 419.59
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 27.994,
+          "calls_per_step": 145.0,
+          "avg_us": 193.06
+        },
+        "ChunkGatedDeltaRuleFwd": {
+          "per_step_ms": 26.852,
+          "calls_per_step": 30.0,
+          "avg_us": 895.08
+        },
+        "MatMulV3": {
+          "per_step_ms": 16.959,
+          "calls_per_step": 146.0,
+          "avg_us": 116.16
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 11.231,
+          "calls_per_step": 82.0,
+          "avg_us": 136.97
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 8.601,
+          "calls_per_step": 41.0,
+          "avg_us": 209.77
+        },
+        "CausalConv1d": {
+          "per_step_ms": 8.269,
+          "calls_per_step": 30.0,
+          "avg_us": 275.65
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 7.494,
+          "calls_per_step": 30.0,
+          "avg_us": 249.82
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 6.211,
+          "calls_per_step": 41.0,
+          "avg_us": 151.5
+        },
+        "UnionSparseGen": {
+          "per_step_ms": 4.673,
+          "calls_per_step": 11.0,
+          "avg_us": 424.85
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 4.665,
+          "calls_per_step": 82.0,
+          "avg_us": 56.9
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.533,
+          "calls_per_step": 10.0,
+          "avg_us": 453.32
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.499,
+          "calls_per_step": 21.0,
+          "avg_us": 214.22
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 4.226,
+          "calls_per_step": 10.0,
+          "avg_us": 422.6
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 3.569,
+          "calls_per_step": 41.0,
+          "avg_us": 87.05
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 3.543,
+          "calls_per_step": 30.0,
+          "avg_us": 118.09
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 2.789,
+          "calls_per_step": 10.0,
+          "avg_us": 278.89
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 2.543,
+          "calls_per_step": 115.0,
+          "avg_us": 22.11
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 1.946,
+          "calls_per_step": 41.0,
+          "avg_us": 47.47
+        },
+        "_ple_conv_kernel": {
+          "per_step_ms": 1.896,
+          "calls_per_step": 1.0,
+          "avg_us": 1896.26
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 1.741,
+          "calls_per_step": 1.0,
+          "avg_us": 1741.03
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 1.348,
+          "calls_per_step": 11.0,
+          "avg_us": 122.52
+        },
+        "_scatter_current": {
+          "per_step_ms": 1.3,
+          "calls_per_step": 11.0,
+          "avg_us": 118.21
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 1.271,
+          "calls_per_step": 1.0,
+          "avg_us": 1271.25
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 1.116,
+          "calls_per_step": 11.0,
+          "avg_us": 101.44
+        },
+        "Mul": {
+          "per_step_ms": 0.893,
+          "calls_per_step": 25.5,
+          "avg_us": 35.0
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.807,
+          "calls_per_step": 11.0,
+          "avg_us": 73.33
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.711,
+          "calls_per_step": 20.0,
+          "avg_us": 35.56
+        },
+        "TensorMove": {
+          "per_step_ms": 0.701,
+          "calls_per_step": 19.0,
+          "avg_us": 36.89
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.688,
+          "calls_per_step": 11.0,
+          "avg_us": 62.56
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.668,
+          "calls_per_step": 37.0,
+          "avg_us": 18.06
+        },
+        "Transpose": {
+          "per_step_ms": 0.516,
+          "calls_per_step": 91.0,
+          "avg_us": 5.67
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.505,
+          "calls_per_step": 11.0,
+          "avg_us": 45.9
+        },
+        "fused_gdn_gating_kernel": {
+          "per_step_ms": 0.482,
+          "calls_per_step": 30.0,
+          "avg_us": 16.05
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.46,
+          "calls_per_step": 1.0,
+          "avg_us": 459.54
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.287,
+          "calls_per_step": 20.0,
+          "avg_us": 14.36
+        },
+        "Cast": {
+          "per_step_ms": 0.27,
+          "calls_per_step": 92.0,
+          "avg_us": 2.94
+        },
+        "press_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.253,
+          "calls_per_step": 1.0,
+          "avg_us": 253.06
+        },
+        "Slice": {
+          "per_step_ms": 0.247,
+          "calls_per_step": 16.0,
+          "avg_us": 15.44
+        },
+        "_gather_ssm_states_kernel": {
+          "per_step_ms": 0.197,
+          "calls_per_step": 30.0,
+          "avg_us": 6.55
+        },
+        "Add": {
+          "per_step_ms": 0.191,
+          "calls_per_step": 24.0,
+          "avg_us": 7.96
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.182,
+          "calls_per_step": 1.0,
+          "avg_us": 182.16
+        },
+        "_scatter_ssm_states_kernel": {
+          "per_step_ms": 0.181,
+          "calls_per_step": 30.0,
+          "avg_us": 6.02
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.173,
+          "calls_per_step": 4.0,
+          "avg_us": 43.27
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.161,
+          "calls_per_step": 1.0,
+          "avg_us": 161.02
+        },
+        "_zero_kv_blocks_kernel": {
+          "per_step_ms": 0.157,
+          "calls_per_step": 3.0,
+          "avg_us": 52.45
+        },
+        "_restore_pages": {
+          "per_step_ms": 0.134,
+          "calls_per_step": 5.5,
+          "avg_us": 24.29
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.113,
+          "calls_per_step": 2.0,
+          "avg_us": 56.32
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.094,
+          "calls_per_step": 11.0,
+          "avg_us": 8.53
+        },
+        "GatherV2": {
+          "per_step_ms": 0.081,
+          "calls_per_step": 17.0,
+          "avg_us": 4.79
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.076,
+          "calls_per_step": 1.0,
+          "avg_us": 75.77
+        },
+        "Index": {
+          "per_step_ms": 0.074,
+          "calls_per_step": 16.0,
+          "avg_us": 4.61
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.061,
+          "calls_per_step": 25.0,
+          "avg_us": 2.46
+        },
+        "Fill": {
+          "per_step_ms": 0.06,
+          "calls_per_step": 35.5,
+          "avg_us": 1.7
+        },
+        "ConcatD": {
+          "per_step_ms": 0.056,
+          "calls_per_step": 4.0,
+          "avg_us": 14.07
+        },
+        "Tile": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 1.0,
+          "avg_us": 51.03
+        },
+        "Sub": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 25.0,
+          "avg_us": 2.02
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 16.0,
+          "avg_us": 2.79
+        },
+        "SelectV2": {
+          "per_step_ms": 0.035,
+          "calls_per_step": 16.5,
+          "avg_us": 2.12
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.033,
+          "calls_per_step": 16.0,
+          "avg_us": 2.08
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 19.5,
+          "avg_us": 1.63
+        },
+        "Less": {
+          "per_step_ms": 0.031,
+          "calls_per_step": 13.5,
+          "avg_us": 2.27
+        },
+        "FloorMod": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 7.0,
+          "avg_us": 3.44
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 1.0,
+          "avg_us": 24.09
+        },
+        "Range": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 8.0,
+          "avg_us": 2.59
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.014,
+          "calls_per_step": 2.0,
+          "avg_us": 6.82
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.06
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 3.0,
+          "avg_us": 3.78
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 3.0,
+          "avg_us": 3.72
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.21
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 1.0,
+          "avg_us": 10.1
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 3.5,
+          "avg_us": 2.78
+        },
+        "_ple_conv_writeback_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.93
+        },
+        "_categorical_sample_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.56
+        },
+        "Minimum": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 3.0,
+          "avg_us": 2.8
+        },
+        "_categorical_prepare_mass_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.76
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 2.88
+        },
+        "Equal": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 2.0,
+          "avg_us": 2.74
+        },
+        "_bias_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.96
+        },
+        "_prepare_qsa_lightning_v2_inputs_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.72
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.57
+        },
+        "Cumsum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 2.0,
+          "avg_us": 2.15
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.5,
+          "avg_us": 2.49
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.56
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.56
+        },
+        "ScatterElementsV2": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.08
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.98
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.95
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.43
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.27
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 1.78
+        }
+      }
+    },
+    "./P/131072": {
+      "ranks": 1,
+      "steps": 7.0,
+      "ops": {
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 95.693,
+          "calls_per_step": 11.0,
+          "avg_us": 8699.33
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 43.968,
+          "calls_per_step": 84.0,
+          "avg_us": 523.43
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 34.134,
+          "calls_per_step": 82.0,
+          "avg_us": 416.26
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 27.78,
+          "calls_per_step": 145.0,
+          "avg_us": 191.59
+        },
+        "ChunkGatedDeltaRuleFwd": {
+          "per_step_ms": 26.676,
+          "calls_per_step": 30.0,
+          "avg_us": 889.21
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 16.962,
+          "calls_per_step": 10.0,
+          "avg_us": 1696.24
+        },
+        "MatMulV3": {
+          "per_step_ms": 16.788,
+          "calls_per_step": 146.0,
+          "avg_us": 114.99
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 11.195,
+          "calls_per_step": 82.0,
+          "avg_us": 136.52
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 8.582,
+          "calls_per_step": 41.0,
+          "avg_us": 209.31
+        },
+        "CausalConv1d": {
+          "per_step_ms": 8.261,
+          "calls_per_step": 30.0,
+          "avg_us": 275.38
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 7.498,
+          "calls_per_step": 30.0,
+          "avg_us": 249.94
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 6.205,
+          "calls_per_step": 41.0,
+          "avg_us": 151.34
+        },
+        "UnionSparseGen": {
+          "per_step_ms": 4.729,
+          "calls_per_step": 11.0,
+          "avg_us": 429.87
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 4.653,
+          "calls_per_step": 82.0,
+          "avg_us": 56.74
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.506,
+          "calls_per_step": 10.0,
+          "avg_us": 450.63
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.499,
+          "calls_per_step": 21.0,
+          "avg_us": 214.25
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 3.552,
+          "calls_per_step": 41.0,
+          "avg_us": 86.65
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 3.532,
+          "calls_per_step": 30.0,
+          "avg_us": 117.74
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 2.778,
+          "calls_per_step": 10.0,
+          "avg_us": 277.81
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 2.532,
+          "calls_per_step": 115.0,
+          "avg_us": 22.01
+        },
+        "_ple_conv_kernel": {
+          "per_step_ms": 2.05,
+          "calls_per_step": 1.0,
+          "avg_us": 2050.24
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 1.958,
+          "calls_per_step": 1.0,
+          "avg_us": 1958.19
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 1.949,
+          "calls_per_step": 41.0,
+          "avg_us": 47.53
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 1.739,
+          "calls_per_step": 1.0,
+          "avg_us": 1738.56
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 1.346,
+          "calls_per_step": 11.0,
+          "avg_us": 122.38
+        },
+        "_scatter_current": {
+          "per_step_ms": 1.315,
+          "calls_per_step": 11.0,
+          "avg_us": 119.52
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 1.263,
+          "calls_per_step": 1.0,
+          "avg_us": 1263.37
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 1.081,
+          "calls_per_step": 11.0,
+          "avg_us": 98.31
+        },
+        "_restore_pages": {
+          "per_step_ms": 1.037,
+          "calls_per_step": 11.0,
+          "avg_us": 94.31
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.972,
+          "calls_per_step": 37.0,
+          "avg_us": 26.27
+        },
+        "Mul": {
+          "per_step_ms": 0.889,
+          "calls_per_step": 26.0,
+          "avg_us": 34.19
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.799,
+          "calls_per_step": 11.0,
+          "avg_us": 72.64
+        },
+        "TensorMove": {
+          "per_step_ms": 0.723,
+          "calls_per_step": 19.0,
+          "avg_us": 38.05
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.71,
+          "calls_per_step": 20.0,
+          "avg_us": 35.48
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.686,
+          "calls_per_step": 11.0,
+          "avg_us": 62.39
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.483,
+          "calls_per_step": 11.0,
+          "avg_us": 43.93
+        },
+        "fused_gdn_gating_kernel": {
+          "per_step_ms": 0.476,
+          "calls_per_step": 30.0,
+          "avg_us": 15.86
+        },
+        "Transpose": {
+          "per_step_ms": 0.455,
+          "calls_per_step": 91.0,
+          "avg_us": 5.0
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.286,
+          "calls_per_step": 20.0,
+          "avg_us": 14.32
+        },
+        "Slice": {
+          "per_step_ms": 0.281,
+          "calls_per_step": 16.0,
+          "avg_us": 17.59
+        },
+        "Cast": {
+          "per_step_ms": 0.265,
+          "calls_per_step": 92.0,
+          "avg_us": 2.88
+        },
+        "press_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.252,
+          "calls_per_step": 1.0,
+          "avg_us": 251.54
+        },
+        "_gather_ssm_states_kernel": {
+          "per_step_ms": 0.216,
+          "calls_per_step": 30.0,
+          "avg_us": 7.19
+        },
+        "Add": {
+          "per_step_ms": 0.19,
+          "calls_per_step": 24.0,
+          "avg_us": 7.92
+        },
+        "_scatter_ssm_states_kernel": {
+          "per_step_ms": 0.175,
+          "calls_per_step": 30.0,
+          "avg_us": 5.84
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.169,
+          "calls_per_step": 1.0,
+          "avg_us": 169.04
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.168,
+          "calls_per_step": 4.0,
+          "avg_us": 41.94
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.159,
+          "calls_per_step": 1.0,
+          "avg_us": 159.32
+        },
+        "_zero_kv_blocks_kernel": {
+          "per_step_ms": 0.149,
+          "calls_per_step": 3.0,
+          "avg_us": 49.5
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.093,
+          "calls_per_step": 11.0,
+          "avg_us": 8.47
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.091,
+          "calls_per_step": 2.0,
+          "avg_us": 45.41
+        },
+        "GatherV2": {
+          "per_step_ms": 0.08,
+          "calls_per_step": 17.0,
+          "avg_us": 4.7
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.074,
+          "calls_per_step": 1.0,
+          "avg_us": 74.24
+        },
+        "Index": {
+          "per_step_ms": 0.073,
+          "calls_per_step": 16.0,
+          "avg_us": 4.57
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 25.0,
+          "avg_us": 2.38
+        },
+        "Fill": {
+          "per_step_ms": 0.058,
+          "calls_per_step": 35.0,
+          "avg_us": 1.65
+        },
+        "ConcatD": {
+          "per_step_ms": 0.058,
+          "calls_per_step": 4.0,
+          "avg_us": 14.41
+        },
+        "Tile": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 1.0,
+          "avg_us": 50.68
+        },
+        "Sub": {
+          "per_step_ms": 0.049,
+          "calls_per_step": 25.0,
+          "avg_us": 1.98
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.044,
+          "calls_per_step": 16.0,
+          "avg_us": 2.75
+        },
+        "SelectV2": {
+          "per_step_ms": 0.036,
+          "calls_per_step": 17.0,
+          "avg_us": 2.12
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 20.0,
+          "avg_us": 1.6
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 16.0,
+          "avg_us": 2.0
+        },
+        "Less": {
+          "per_step_ms": 0.031,
+          "calls_per_step": 14.0,
+          "avg_us": 2.2
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 1.0,
+          "avg_us": 23.52
+        },
+        "FloorMod": {
+          "per_step_ms": 0.023,
+          "calls_per_step": 7.0,
+          "avg_us": 3.35
+        },
+        "Range": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 8.0,
+          "avg_us": 2.67
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.014,
+          "calls_per_step": 2.0,
+          "avg_us": 6.92
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.01
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 3.0,
+          "avg_us": 3.71
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.18
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 3.0,
+          "avg_us": 3.58
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.3
+        },
+        "_ple_conv_writeback_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.53
+        },
+        "_categorical_sample_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.44
+        },
+        "Minimum": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 3.0,
+          "avg_us": 2.71
+        },
+        "_categorical_prepare_mass_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.51
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 2.88
+        },
+        "Equal": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 2.0,
+          "avg_us": 2.65
+        },
+        "_bias_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.15
+        },
+        "_prepare_qsa_lightning_v2_inputs_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.58
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.44
+        },
+        "Cumsum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 2.0,
+          "avg_us": 2.17
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.62
+        },
+        "ScatterElementsV2": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.46
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.08
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.97
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.95
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.93
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.41
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.33
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.3
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 1.88
+        }
+      }
+    },
+    "./D/16384": {
+      "ranks": 1,
+      "steps": 43.0,
+      "ops": {
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 11.839,
+          "calls_per_step": 12.0,
+          "avg_us": 986.61
+        },
+        "RecurrentGatedDeltaRule": {
+          "per_step_ms": 8.63,
+          "calls_per_step": 30.0,
+          "avg_us": 287.67
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 5.279,
+          "calls_per_step": 87.0,
+          "avg_us": 60.68
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 4.293,
+          "calls_per_step": 84.0,
+          "avg_us": 51.11
+        },
+        "MatMulV3": {
+          "per_step_ms": 3.378,
+          "calls_per_step": 152.0,
+          "avg_us": 22.22
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 2.13,
+          "calls_per_step": 150.0,
+          "avg_us": 14.2
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 1.167,
+          "calls_per_step": 42.0,
+          "avg_us": 27.8
+        },
+        "CausalConv1d": {
+          "per_step_ms": 1.003,
+          "calls_per_step": 30.0,
+          "avg_us": 33.42
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 0.887,
+          "calls_per_step": 84.0,
+          "avg_us": 10.56
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 0.825,
+          "calls_per_step": 132.0,
+          "avg_us": 6.25
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 0.808,
+          "calls_per_step": 10.0,
+          "avg_us": 80.81
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 0.718,
+          "calls_per_step": 84.0,
+          "avg_us": 8.54
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 0.479,
+          "calls_per_step": 30.0,
+          "avg_us": 15.96
+        },
+        "_resample_kernel": {
+          "per_step_ms": 0.443,
+          "calls_per_step": 1.0,
+          "avg_us": 442.75
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 0.402,
+          "calls_per_step": 42.0,
+          "avg_us": 9.57
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 0.399,
+          "calls_per_step": 42.0,
+          "avg_us": 9.51
+        },
+        "TensorMove": {
+          "per_step_ms": 0.308,
+          "calls_per_step": 26.0,
+          "avg_us": 11.84
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.279,
+          "calls_per_step": 22.0,
+          "avg_us": 12.7
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 0.249,
+          "calls_per_step": 42.0,
+          "avg_us": 5.92
+        },
+        "_prepare_qsa_gbsa_rows_kernel": {
+          "per_step_ms": 0.239,
+          "calls_per_step": 12.0,
+          "avg_us": 19.88
+        },
+        "Cast": {
+          "per_step_ms": 0.227,
+          "calls_per_step": 132.0,
+          "avg_us": 1.72
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.221,
+          "calls_per_step": 10.0,
+          "avg_us": 22.13
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 0.214,
+          "calls_per_step": 30.0,
+          "avg_us": 7.14
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.189,
+          "calls_per_step": 2.0,
+          "avg_us": 94.46
+        },
+        "_compute_local_logits_stats_kernel": {
+          "per_step_ms": 0.158,
+          "calls_per_step": 1.0,
+          "avg_us": 157.74
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 0.157,
+          "calls_per_step": 10.0,
+          "avg_us": 15.75
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.143,
+          "calls_per_step": 2.0,
+          "avg_us": 71.31
+        },
+        "_ple_conv_spec_writeback_kernel": {
+          "per_step_ms": 0.136,
+          "calls_per_step": 1.0,
+          "avg_us": 135.98
+        },
+        "Mul": {
+          "per_step_ms": 0.126,
+          "calls_per_step": 34.0,
+          "avg_us": 3.71
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.115,
+          "calls_per_step": 3.0,
+          "avg_us": 38.28
+        },
+        "_ple_conv_spec_kernel": {
+          "per_step_ms": 0.111,
+          "calls_per_step": 1.0,
+          "avg_us": 110.64
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.108,
+          "calls_per_step": 2.0,
+          "avg_us": 53.91
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.104,
+          "calls_per_step": 12.0,
+          "avg_us": 8.69
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 0.101,
+          "calls_per_step": 12.0,
+          "avg_us": 8.46
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.101,
+          "calls_per_step": 20.0,
+          "avg_us": 5.04
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.1,
+          "calls_per_step": 12.0,
+          "avg_us": 8.35
+        },
+        "ArgMaxV2": {
+          "per_step_ms": 0.094,
+          "calls_per_step": 2.0,
+          "avg_us": 46.9
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.087,
+          "calls_per_step": 20.0,
+          "avg_us": 4.36
+        },
+        "Add": {
+          "per_step_ms": 0.086,
+          "calls_per_step": 40.0,
+          "avg_us": 2.14
+        },
+        "Sub": {
+          "per_step_ms": 0.082,
+          "calls_per_step": 46.0,
+          "avg_us": 1.79
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.077,
+          "calls_per_step": 1.0,
+          "avg_us": 76.77
+        },
+        "Index": {
+          "per_step_ms": 0.076,
+          "calls_per_step": 19.0,
+          "avg_us": 3.99
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.073,
+          "calls_per_step": 12.0,
+          "avg_us": 6.12
+        },
+        "GatherV2": {
+          "per_step_ms": 0.065,
+          "calls_per_step": 27.0,
+          "avg_us": 2.42
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.061,
+          "calls_per_step": 12.0,
+          "avg_us": 5.1
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 7.0,
+          "avg_us": 8.49
+        },
+        "Fill": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 40.0,
+          "avg_us": 1.47
+        },
+        "NotEqual": {
+          "per_step_ms": 0.058,
+          "calls_per_step": 3.0,
+          "avg_us": 19.27
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 32.0,
+          "avg_us": 1.78
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 1.0,
+          "avg_us": 56.78
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 5.0,
+          "avg_us": 10.21
+        },
+        "Slice": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 13.0,
+          "avg_us": 3.9
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.047,
+          "calls_per_step": 24.0,
+          "avg_us": 1.97
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 8.0,
+          "avg_us": 5.63
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.043,
+          "calls_per_step": 1.0,
+          "avg_us": 42.97
+        },
+        "Minimum": {
+          "per_step_ms": 0.04,
+          "calls_per_step": 19.0,
+          "avg_us": 2.11
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.038,
+          "calls_per_step": 2.0,
+          "avg_us": 19.23
+        },
+        "SelectV2": {
+          "per_step_ms": 0.035,
+          "calls_per_step": 20.0,
+          "avg_us": 1.77
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 25.0,
+          "avg_us": 1.27
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 21.0,
+          "avg_us": 1.51
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.031,
+          "calls_per_step": 5.0,
+          "avg_us": 6.19
+        },
+        "ConcatD": {
+          "per_step_ms": 0.03,
+          "calls_per_step": 8.0,
+          "avg_us": 3.75
+        },
+        "Less": {
+          "per_step_ms": 0.027,
+          "calls_per_step": 16.0,
+          "avg_us": 1.71
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.023,
+          "calls_per_step": 7.0,
+          "avg_us": 3.25
+        },
+        "FloorMod": {
+          "per_step_ms": 0.022,
+          "calls_per_step": 9.0,
+          "avg_us": 2.42
+        },
+        "_compress_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 2.0,
+          "avg_us": 10.63
+        },
+        "Range": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 10.0,
+          "avg_us": 2.08
+        },
+        "_categorical_finalize_kernel": {
+          "per_step_ms": 0.017,
+          "calls_per_step": 1.0,
+          "avg_us": 16.7
+        },
+        "_cached_decode_kernel": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 1.0,
+          "avg_us": 11.75
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.27
+        },
+        "_probabilistic_rejection_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 1.0,
+          "avg_us": 11.17
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 1.0,
+          "avg_us": 11.04
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 1.0,
+          "avg_us": 10.93
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 1.0,
+          "avg_us": 10.92
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.22
+        },
+        "Cumsum": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 3.0,
+          "avg_us": 2.97
+        },
+        "_prepare_decode_inputs_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.53
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.29
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 4.0,
+          "avg_us": 2.06
+        },
+        "_gather_draft_sampled_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.69
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.67
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.64
+        },
+        "Tile": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 6.1
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 5.86
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 3.0,
+          "avg_us": 1.95
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 2.83
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 5.54
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.1
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.68
+        },
+        "_update_draft_inputs_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.38
+        },
+        "ReduceSum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.2
+        },
+        "_expand_idx_mapping_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.19
+        },
+        "Transpose": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.61
+        },
+        "_graph_state_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.52
+        },
+        "_prepare_qsa_lightning_v2_inputs_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.12
+        }
+      }
+    },
+    "./D/131072": {
+      "ranks": 1,
+      "steps": 70.0,
+      "ops": {
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 4.755,
+          "calls_per_step": 12.0,
+          "avg_us": 396.29
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 4.55,
+          "calls_per_step": 84.0,
+          "avg_us": 54.17
+        },
+        "RecurrentGatedDeltaRule": {
+          "per_step_ms": 3.032,
+          "calls_per_step": 30.0,
+          "avg_us": 101.05
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 2.709,
+          "calls_per_step": 87.0,
+          "avg_us": 31.14
+        },
+        "MatMulV3": {
+          "per_step_ms": 2.384,
+          "calls_per_step": 152.0,
+          "avg_us": 15.68
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 1.963,
+          "calls_per_step": 10.0,
+          "avg_us": 196.32
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 1.46,
+          "calls_per_step": 150.0,
+          "avg_us": 9.73
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 0.948,
+          "calls_per_step": 42.0,
+          "avg_us": 22.57
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 0.768,
+          "calls_per_step": 132.0,
+          "avg_us": 5.82
+        },
+        "CausalConv1d": {
+          "per_step_ms": 0.599,
+          "calls_per_step": 30.0,
+          "avg_us": 19.98
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 0.599,
+          "calls_per_step": 84.0,
+          "avg_us": 7.13
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 0.541,
+          "calls_per_step": 84.0,
+          "avg_us": 6.44
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.443,
+          "calls_per_step": 2.0,
+          "avg_us": 221.61
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 0.302,
+          "calls_per_step": 42.0,
+          "avg_us": 7.2
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 0.269,
+          "calls_per_step": 42.0,
+          "avg_us": 6.41
+        },
+        "TensorMove": {
+          "per_step_ms": 0.255,
+          "calls_per_step": 23.0,
+          "avg_us": 11.1
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 0.244,
+          "calls_per_step": 30.0,
+          "avg_us": 8.15
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 0.219,
+          "calls_per_step": 42.0,
+          "avg_us": 5.21
+        },
+        "Cast": {
+          "per_step_ms": 0.218,
+          "calls_per_step": 132.0,
+          "avg_us": 1.65
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.168,
+          "calls_per_step": 22.0,
+          "avg_us": 7.65
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 0.161,
+          "calls_per_step": 30.0,
+          "avg_us": 5.35
+        },
+        "_prepare_qsa_gbsa_rows_kernel": {
+          "per_step_ms": 0.152,
+          "calls_per_step": 12.0,
+          "avg_us": 12.68
+        },
+        "_resample_kernel": {
+          "per_step_ms": 0.148,
+          "calls_per_step": 1.0,
+          "avg_us": 148.24
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.113,
+          "calls_per_step": 10.0,
+          "avg_us": 11.33
+        },
+        "Mul": {
+          "per_step_ms": 0.112,
+          "calls_per_step": 34.0,
+          "avg_us": 3.3
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.102,
+          "calls_per_step": 2.0,
+          "avg_us": 51.17
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.101,
+          "calls_per_step": 3.0,
+          "avg_us": 33.52
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 0.092,
+          "calls_per_step": 10.0,
+          "avg_us": 9.19
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.084,
+          "calls_per_step": 2.0,
+          "avg_us": 42.2
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.082,
+          "calls_per_step": 20.0,
+          "avg_us": 4.11
+        },
+        "Sub": {
+          "per_step_ms": 0.08,
+          "calls_per_step": 46.0,
+          "avg_us": 1.73
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.079,
+          "calls_per_step": 20.0,
+          "avg_us": 3.94
+        },
+        "Add": {
+          "per_step_ms": 0.078,
+          "calls_per_step": 40.0,
+          "avg_us": 1.95
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 0.07,
+          "calls_per_step": 12.0,
+          "avg_us": 5.86
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.07,
+          "calls_per_step": 12.0,
+          "avg_us": 5.83
+        },
+        "Index": {
+          "per_step_ms": 0.07,
+          "calls_per_step": 19.0,
+          "avg_us": 3.68
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.065,
+          "calls_per_step": 12.0,
+          "avg_us": 5.45
+        },
+        "Fill": {
+          "per_step_ms": 0.063,
+          "calls_per_step": 44.0,
+          "avg_us": 1.43
+        },
+        "GatherV2": {
+          "per_step_ms": 0.062,
+          "calls_per_step": 27.0,
+          "avg_us": 2.29
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.061,
+          "calls_per_step": 12.0,
+          "avg_us": 5.12
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 12.0,
+          "avg_us": 4.91
+        },
+        "_compute_local_logits_stats_kernel": {
+          "per_step_ms": 0.055,
+          "calls_per_step": 1.0,
+          "avg_us": 54.87
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.054,
+          "calls_per_step": 1.0,
+          "avg_us": 54.39
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.053,
+          "calls_per_step": 32.0,
+          "avg_us": 1.66
+        },
+        "_ple_conv_spec_writeback_kernel": {
+          "per_step_ms": 0.049,
+          "calls_per_step": 1.0,
+          "avg_us": 49.34
+        },
+        "Slice": {
+          "per_step_ms": 0.046,
+          "calls_per_step": 13.0,
+          "avg_us": 3.54
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 24.0,
+          "avg_us": 1.9
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 7.0,
+          "avg_us": 6.44
+        },
+        "_ple_conv_spec_kernel": {
+          "per_step_ms": 0.042,
+          "calls_per_step": 1.0,
+          "avg_us": 42.03
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.042,
+          "calls_per_step": 8.0,
+          "avg_us": 5.23
+        },
+        "Minimum": {
+          "per_step_ms": 0.039,
+          "calls_per_step": 19.0,
+          "avg_us": 2.08
+        },
+        "SelectV2": {
+          "per_step_ms": 0.034,
+          "calls_per_step": 20.0,
+          "avg_us": 1.69
+        },
+        "ArgMaxV2": {
+          "per_step_ms": 0.033,
+          "calls_per_step": 2.0,
+          "avg_us": 16.6
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.031,
+          "calls_per_step": 25.0,
+          "avg_us": 1.25
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.031,
+          "calls_per_step": 21.0,
+          "avg_us": 1.46
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.027,
+          "calls_per_step": 5.0,
+          "avg_us": 5.48
+        },
+        "Less": {
+          "per_step_ms": 0.027,
+          "calls_per_step": 16.0,
+          "avg_us": 1.7
+        },
+        "ConcatD": {
+          "per_step_ms": 0.026,
+          "calls_per_step": 8.0,
+          "avg_us": 3.2
+        },
+        "NotEqual": {
+          "per_step_ms": 0.025,
+          "calls_per_step": 3.0,
+          "avg_us": 8.37
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.025,
+          "calls_per_step": 5.0,
+          "avg_us": 4.99
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 1.0,
+          "avg_us": 24.09
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 7.0,
+          "avg_us": 3.02
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 2.0,
+          "avg_us": 10.35
+        },
+        "FloorMod": {
+          "per_step_ms": 0.02,
+          "calls_per_step": 9.0,
+          "avg_us": 2.26
+        },
+        "Range": {
+          "per_step_ms": 0.02,
+          "calls_per_step": 10.0,
+          "avg_us": 1.98
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.019,
+          "calls_per_step": 1.0,
+          "avg_us": 18.77
+        },
+        "_compress_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.016,
+          "calls_per_step": 2.0,
+          "avg_us": 8.09
+        },
+        "_categorical_finalize_kernel": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 1.0,
+          "avg_us": 11.99
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.28
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.13
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 3.0,
+          "avg_us": 3.04
+        },
+        "_probabilistic_rejection_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.94
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 4.0,
+          "avg_us": 2.01
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.56
+        },
+        "Cumsum": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 3.0,
+          "avg_us": 2.5
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 7.32
+        },
+        "_prepare_decode_inputs_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 7.09
+        },
+        "_cached_decode_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.68
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.65
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 6.12
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 3.0,
+          "avg_us": 1.98
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 2.85
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 5.5
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.49
+        },
+        "_zero_kv_blocks_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 0.39,
+          "avg_us": 13.67
+        },
+        "_gather_draft_sampled_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.14
+        },
+        "Tile": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.85
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.48
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.44
+        },
+        "ReduceSum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.12
+        },
+        "_update_draft_inputs_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.71
+        },
+        "Transpose": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.53
+        },
+        "_expand_idx_mapping_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.52
+        },
+        "_prepare_qsa_lightning_v2_inputs_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.12
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.07
+        },
+        "_graph_state_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.98
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.0,
+          "calls_per_step": 0.13,
+          "avg_us": 2.96
+        }
+      }
+    }
+  },
+  "Q38_P": {
+    "./P/16384": {
+      "ranks": 4,
+      "steps": 7.0,
+      "ops": {
+        "TextGatedResidual": {
+          "per_step_ms": 45.488,
+          "calls_per_step": 100.0,
+          "avg_us": 454.88
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 35.105,
+          "calls_per_step": 98.0,
+          "avg_us": 358.21
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 28.43,
+          "calls_per_step": 172.0,
+          "avg_us": 165.29
+        },
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 25.509,
+          "calls_per_step": 13.0,
+          "avg_us": 1962.21
+        },
+        "HcclLaunchAicpuKernel": {
+          "per_step_ms": 18.855,
+          "calls_per_step": 303.0,
+          "avg_us": 62.23
+        },
+        "MatMulV3": {
+          "per_step_ms": 18.789,
+          "calls_per_step": 174.0,
+          "avg_us": 107.98
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 16.721,
+          "calls_per_step": 98.0,
+          "avg_us": 170.62
+        },
+        "ChunkGatedDeltaRuleFwd": {
+          "per_step_ms": 16.395,
+          "calls_per_step": 36.0,
+          "avg_us": 455.43
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 12.713,
+          "calls_per_step": 98.0,
+          "avg_us": 129.73
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 12.095,
+          "calls_per_step": 49.0,
+          "avg_us": 246.84
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 11.161,
+          "calls_per_step": 49.0,
+          "avg_us": 227.78
+        },
+        "CausalConv1d": {
+          "per_step_ms": 9.515,
+          "calls_per_step": 36.0,
+          "avg_us": 264.3
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 8.181,
+          "calls_per_step": 49.0,
+          "avg_us": 166.96
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 6.785,
+          "calls_per_step": 36.0,
+          "avg_us": 188.48
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 6.147,
+          "calls_per_step": 1.0,
+          "avg_us": 6146.95
+        },
+        "UnionSparseGen": {
+          "per_step_ms": 5.455,
+          "calls_per_step": 13.0,
+          "avg_us": 419.58
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 5.322,
+          "calls_per_step": 25.0,
+          "avg_us": 212.87
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.878,
+          "calls_per_step": 12.0,
+          "avg_us": 406.53
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 4.453,
+          "calls_per_step": 12.0,
+          "avg_us": 371.06
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 3.478,
+          "calls_per_step": 184.0,
+          "avg_us": 18.9
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 3.293,
+          "calls_per_step": 12.0,
+          "avg_us": 274.4
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 2.768,
+          "calls_per_step": 36.0,
+          "avg_us": 76.89
+        },
+        "_ple_conv_kernel": {
+          "per_step_ms": 2.415,
+          "calls_per_step": 1.0,
+          "avg_us": 2415.27
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 1.604,
+          "calls_per_step": 49.0,
+          "avg_us": 32.73
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 1.316,
+          "calls_per_step": 13.0,
+          "avg_us": 101.27
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 1.187,
+          "calls_per_step": 12.0,
+          "avg_us": 98.95
+        },
+        "TensorMove": {
+          "per_step_ms": 1.163,
+          "calls_per_step": 60.0,
+          "avg_us": 19.38
+        },
+        "Transpose": {
+          "per_step_ms": 0.862,
+          "calls_per_step": 111.21,
+          "avg_us": 7.75
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.86,
+          "calls_per_step": 1.0,
+          "avg_us": 859.97
+        },
+        "Mul": {
+          "per_step_ms": 0.821,
+          "calls_per_step": 79.21,
+          "avg_us": 10.36
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.806,
+          "calls_per_step": 13.0,
+          "avg_us": 61.99
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.803,
+          "calls_per_step": 12.0,
+          "avg_us": 66.95
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.789,
+          "calls_per_step": 24.0,
+          "avg_us": 32.87
+        },
+        "_scatter_current": {
+          "per_step_ms": 0.697,
+          "calls_per_step": 12.0,
+          "avg_us": 58.04
+        },
+        "ConcatD": {
+          "per_step_ms": 0.546,
+          "calls_per_step": 27.0,
+          "avg_us": 20.23
+        },
+        "fused_gdn_gating_kernel": {
+          "per_step_ms": 0.511,
+          "calls_per_step": 36.0,
+          "avg_us": 14.19
+        },
+        "Cast": {
+          "per_step_ms": 0.501,
+          "calls_per_step": 153.93,
+          "avg_us": 3.25
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.436,
+          "calls_per_step": 1.0,
+          "avg_us": 435.79
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.432,
+          "calls_per_step": 12.0,
+          "avg_us": 36.03
+        },
+        "Slice": {
+          "per_step_ms": 0.425,
+          "calls_per_step": 19.64,
+          "avg_us": 21.66
+        },
+        "Add": {
+          "per_step_ms": 0.375,
+          "calls_per_step": 26.0,
+          "avg_us": 14.41
+        },
+        "Index": {
+          "per_step_ms": 0.37,
+          "calls_per_step": 65.0,
+          "avg_us": 5.69
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.344,
+          "calls_per_step": 24.0,
+          "avg_us": 14.32
+        },
+        "press_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.299,
+          "calls_per_step": 1.0,
+          "avg_us": 298.76
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.298,
+          "calls_per_step": 22.64,
+          "avg_us": 13.18
+        },
+        "_gather_ssm_states_kernel": {
+          "per_step_ms": 0.218,
+          "calls_per_step": 36.0,
+          "avg_us": 6.05
+        },
+        "NotEqual": {
+          "per_step_ms": 0.216,
+          "calls_per_step": 49.0,
+          "avg_us": 4.4
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.202,
+          "calls_per_step": 1.0,
+          "avg_us": 201.92
+        },
+        "_scatter_ssm_states_kernel": {
+          "per_step_ms": 0.201,
+          "calls_per_step": 36.0,
+          "avg_us": 5.57
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.185,
+          "calls_per_step": 4.0,
+          "avg_us": 46.16
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.176,
+          "calls_per_step": 1.0,
+          "avg_us": 176.03
+        },
+        "_pack_qsa_group_indices_and_store_kv_kernel": {
+          "per_step_ms": 0.169,
+          "calls_per_step": 1.0,
+          "avg_us": 168.77
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.142,
+          "calls_per_step": 2.0,
+          "avg_us": 71.08
+        },
+        "_zero_kv_blocks_kernel": {
+          "per_step_ms": 0.13,
+          "calls_per_step": 3.0,
+          "avg_us": 43.4
+        },
+        "_qsa_sigmoid_mul_kernel": {
+          "per_step_ms": 0.089,
+          "calls_per_step": 1.0,
+          "avg_us": 89.31
+        },
+        "_restore_pages": {
+          "per_step_ms": 0.089,
+          "calls_per_step": 7.71,
+          "avg_us": 11.49
+        },
+        "GatherV2": {
+          "per_step_ms": 0.085,
+          "calls_per_step": 17.0,
+          "avg_us": 5.0
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.08,
+          "calls_per_step": 12.0,
+          "avg_us": 6.67
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.075,
+          "calls_per_step": 4.0,
+          "avg_us": 18.76
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.074,
+          "calls_per_step": 1.0,
+          "avg_us": 74.05
+        },
+        "AsStrided": {
+          "per_step_ms": 0.073,
+          "calls_per_step": 2.0,
+          "avg_us": 36.49
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 24.0,
+          "avg_us": 2.39
+        },
+        "Fill": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 35.29,
+          "avg_us": 1.62
+        },
+        "Sub": {
+          "per_step_ms": 0.053,
+          "calls_per_step": 27.43,
+          "avg_us": 1.94
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.042,
+          "calls_per_step": 15.0,
+          "avg_us": 2.8
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.039,
+          "calls_per_step": 17.79,
+          "avg_us": 2.2
+        },
+        "SelectV2": {
+          "per_step_ms": 0.036,
+          "calls_per_step": 16.43,
+          "avg_us": 2.18
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.036,
+          "calls_per_step": 21.0,
+          "avg_us": 1.69
+        },
+        "Less": {
+          "per_step_ms": 0.035,
+          "calls_per_step": 15.0,
+          "avg_us": 2.31
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.025,
+          "calls_per_step": 1.0,
+          "avg_us": 24.7
+        },
+        "Tile": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 1.0,
+          "avg_us": 24.06
+        },
+        "Range": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 7.79,
+          "avg_us": 2.68
+        },
+        "FloorMod": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 6.0,
+          "avg_us": 3.45
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.014,
+          "calls_per_step": 2.0,
+          "avg_us": 6.92
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.05
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.05
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 3.0,
+          "avg_us": 3.86
+        },
+        "Greater": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 5.0,
+          "avg_us": 2.05
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 3.86,
+          "avg_us": 2.66
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 1.0,
+          "avg_us": 9.64
+        },
+        "Cumsum": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 2.43,
+          "avg_us": 3.9
+        },
+        "_ple_conv_writeback_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.48
+        },
+        "_categorical_sample_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.28
+        },
+        "Minimum": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 3.0,
+          "avg_us": 2.72
+        },
+        "_categorical_prepare_mass_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.63
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 3.93,
+          "avg_us": 1.8
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 2.89
+        },
+        "LogicalNot": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 2.0,
+          "avg_us": 2.39
+        },
+        "_bias_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.48
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 2.0,
+          "avg_us": 2.24
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.33
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.88
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.55
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.04
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.49
+        },
+        "ReduceSum": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 0.43,
+          "avg_us": 5.78
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.48
+        },
+        "ScatterElementsV2": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 0.79,
+          "avg_us": 2.88
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 1.89
+        },
+        "_compact_pages": {
+          "per_step_ms": 0.001,
+          "calls_per_step": 0.21,
+          "avg_us": 5.92
+        },
+        "_mark_request_pages": {
+          "per_step_ms": 0.001,
+          "calls_per_step": 0.43,
+          "avg_us": 2.68
+        },
+        "BitwiseAnd": {
+          "per_step_ms": 0.001,
+          "calls_per_step": 0.21,
+          "avg_us": 3.53
+        },
+        "Pack": {
+          "per_step_ms": 0.001,
+          "calls_per_step": 0.21,
+          "avg_us": 2.73
+        }
+      }
+    },
+    "./P/131072": {
+      "ranks": 4,
+      "steps": 6.0,
+      "ops": {
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 53.063,
+          "calls_per_step": 13.0,
+          "avg_us": 4081.76
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 45.519,
+          "calls_per_step": 100.0,
+          "avg_us": 455.19
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 35.106,
+          "calls_per_step": 98.0,
+          "avg_us": 358.23
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 31.041,
+          "calls_per_step": 12.0,
+          "avg_us": 2586.74
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 28.473,
+          "calls_per_step": 172.0,
+          "avg_us": 165.54
+        },
+        "MatMulV3": {
+          "per_step_ms": 18.802,
+          "calls_per_step": 174.0,
+          "avg_us": 108.06
+        },
+        "HcclLaunchAicpuKernel": {
+          "per_step_ms": 18.689,
+          "calls_per_step": 303.0,
+          "avg_us": 61.68
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 16.759,
+          "calls_per_step": 98.0,
+          "avg_us": 171.01
+        },
+        "ChunkGatedDeltaRuleFwd": {
+          "per_step_ms": 16.368,
+          "calls_per_step": 36.0,
+          "avg_us": 454.68
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 12.728,
+          "calls_per_step": 98.0,
+          "avg_us": 129.88
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 12.1,
+          "calls_per_step": 49.0,
+          "avg_us": 246.93
+        },
+        "MoeFinalizeRoutingV2": {
+          "per_step_ms": 11.206,
+          "calls_per_step": 49.0,
+          "avg_us": 228.7
+        },
+        "CausalConv1d": {
+          "per_step_ms": 9.548,
+          "calls_per_step": 36.0,
+          "avg_us": 265.23
+        },
+        "MoeInitRoutingV3": {
+          "per_step_ms": 8.202,
+          "calls_per_step": 49.0,
+          "avg_us": 167.38
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 6.794,
+          "calls_per_step": 36.0,
+          "avg_us": 188.71
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 6.138,
+          "calls_per_step": 1.0,
+          "avg_us": 6137.59
+        },
+        "UnionSparseGen": {
+          "per_step_ms": 5.567,
+          "calls_per_step": 13.0,
+          "avg_us": 428.2
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 5.42,
+          "calls_per_step": 25.0,
+          "avg_us": 216.8
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 4.883,
+          "calls_per_step": 12.0,
+          "avg_us": 406.88
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 3.483,
+          "calls_per_step": 184.0,
+          "avg_us": 18.93
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 3.292,
+          "calls_per_step": 12.0,
+          "avg_us": 274.32
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 2.972,
+          "calls_per_step": 1.0,
+          "avg_us": 2972.12
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 2.763,
+          "calls_per_step": 36.0,
+          "avg_us": 76.76
+        },
+        "_ple_conv_kernel": {
+          "per_step_ms": 2.408,
+          "calls_per_step": 1.0,
+          "avg_us": 2408.12
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 1.579,
+          "calls_per_step": 49.0,
+          "avg_us": 32.22
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 1.208,
+          "calls_per_step": 13.0,
+          "avg_us": 92.96
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 1.168,
+          "calls_per_step": 12.0,
+          "avg_us": 97.37
+        },
+        "_restore_pages": {
+          "per_step_ms": 0.91,
+          "calls_per_step": 12.0,
+          "avg_us": 75.8
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.86,
+          "calls_per_step": 1.0,
+          "avg_us": 860.05
+        },
+        "Transpose": {
+          "per_step_ms": 0.86,
+          "calls_per_step": 111.0,
+          "avg_us": 7.75
+        },
+        "Mul": {
+          "per_step_ms": 0.814,
+          "calls_per_step": 80.0,
+          "avg_us": 10.18
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.805,
+          "calls_per_step": 13.0,
+          "avg_us": 61.96
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.805,
+          "calls_per_step": 12.0,
+          "avg_us": 67.12
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.787,
+          "calls_per_step": 24.0,
+          "avg_us": 32.79
+        },
+        "TensorMove": {
+          "per_step_ms": 0.76,
+          "calls_per_step": 25.0,
+          "avg_us": 30.39
+        },
+        "_scatter_current": {
+          "per_step_ms": 0.71,
+          "calls_per_step": 12.0,
+          "avg_us": 59.19
+        },
+        "fused_gdn_gating_kernel": {
+          "per_step_ms": 0.51,
+          "calls_per_step": 36.0,
+          "avg_us": 14.17
+        },
+        "Cast": {
+          "per_step_ms": 0.5,
+          "calls_per_step": 153.0,
+          "avg_us": 3.27
+        },
+        "Slice": {
+          "per_step_ms": 0.477,
+          "calls_per_step": 19.0,
+          "avg_us": 25.13
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.388,
+          "calls_per_step": 12.0,
+          "avg_us": 32.37
+        },
+        "Add": {
+          "per_step_ms": 0.375,
+          "calls_per_step": 26.0,
+          "avg_us": 14.44
+        },
+        "Index": {
+          "per_step_ms": 0.369,
+          "calls_per_step": 65.0,
+          "avg_us": 5.68
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.345,
+          "calls_per_step": 24.0,
+          "avg_us": 14.36
+        },
+        "press_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.298,
+          "calls_per_step": 1.0,
+          "avg_us": 297.84
+        },
+        "_gather_ssm_states_kernel": {
+          "per_step_ms": 0.219,
+          "calls_per_step": 36.0,
+          "avg_us": 6.08
+        },
+        "NotEqual": {
+          "per_step_ms": 0.214,
+          "calls_per_step": 49.0,
+          "avg_us": 4.38
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.193,
+          "calls_per_step": 1.0,
+          "avg_us": 192.56
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.185,
+          "calls_per_step": 4.0,
+          "avg_us": 46.15
+        },
+        "_scatter_ssm_states_kernel": {
+          "per_step_ms": 0.179,
+          "calls_per_step": 36.0,
+          "avg_us": 4.98
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.174,
+          "calls_per_step": 1.0,
+          "avg_us": 174.3
+        },
+        "_pack_qsa_group_indices_and_store_kv_kernel": {
+          "per_step_ms": 0.169,
+          "calls_per_step": 1.0,
+          "avg_us": 168.73
+        },
+        "ConcatD": {
+          "per_step_ms": 0.16,
+          "calls_per_step": 6.0,
+          "avg_us": 26.62
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.126,
+          "calls_per_step": 2.0,
+          "avg_us": 62.84
+        },
+        "_zero_kv_blocks_kernel": {
+          "per_step_ms": 0.124,
+          "calls_per_step": 3.0,
+          "avg_us": 41.28
+        },
+        "_qsa_sigmoid_mul_kernel": {
+          "per_step_ms": 0.089,
+          "calls_per_step": 1.0,
+          "avg_us": 88.57
+        },
+        "GatherV2": {
+          "per_step_ms": 0.086,
+          "calls_per_step": 17.0,
+          "avg_us": 5.05
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.08,
+          "calls_per_step": 12.0,
+          "avg_us": 6.69
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.075,
+          "calls_per_step": 4.0,
+          "avg_us": 18.67
+        },
+        "AsStrided": {
+          "per_step_ms": 0.073,
+          "calls_per_step": 2.0,
+          "avg_us": 36.31
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.072,
+          "calls_per_step": 1.0,
+          "avg_us": 72.24
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 24.0,
+          "avg_us": 2.38
+        },
+        "Fill": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 35.0,
+          "avg_us": 1.62
+        },
+        "Sub": {
+          "per_step_ms": 0.051,
+          "calls_per_step": 27.0,
+          "avg_us": 1.89
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.049,
+          "calls_per_step": 2.0,
+          "avg_us": 24.44
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.042,
+          "calls_per_step": 15.0,
+          "avg_us": 2.78
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.04,
+          "calls_per_step": 18.0,
+          "avg_us": 2.21
+        },
+        "Less": {
+          "per_step_ms": 0.037,
+          "calls_per_step": 16.0,
+          "avg_us": 2.31
+        },
+        "SelectV2": {
+          "per_step_ms": 0.037,
+          "calls_per_step": 17.0,
+          "avg_us": 2.17
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.037,
+          "calls_per_step": 22.0,
+          "avg_us": 1.67
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.025,
+          "calls_per_step": 1.0,
+          "avg_us": 24.64
+        },
+        "Tile": {
+          "per_step_ms": 0.024,
+          "calls_per_step": 1.0,
+          "avg_us": 23.91
+        },
+        "Range": {
+          "per_step_ms": 0.022,
+          "calls_per_step": 8.0,
+          "avg_us": 2.73
+        },
+        "FloorMod": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 6.0,
+          "avg_us": 3.44
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.014,
+          "calls_per_step": 2.0,
+          "avg_us": 6.86
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.04
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 4.0,
+          "avg_us": 3.01
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 3.0,
+          "avg_us": 3.72
+        },
+        "Greater": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 5.0,
+          "avg_us": 2.06
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.2
+        },
+        "Minimum": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 3.0,
+          "avg_us": 2.76
+        },
+        "_categorical_sample_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.25
+        },
+        "_ple_conv_writeback_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.12
+        },
+        "_categorical_prepare_mass_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.63
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 4.0,
+          "avg_us": 1.83
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 2.0,
+          "avg_us": 3.02
+        },
+        "LogicalNot": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 2.0,
+          "avg_us": 2.41
+        },
+        "_bias_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.66
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 2.0,
+          "avg_us": 2.22
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.26
+        },
+        "Cumsum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 2.0,
+          "avg_us": 2.09
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.84
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.2
+        },
+        "ScatterElementsV2": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.1
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.0
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.79
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 2.51
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 2.3
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.002,
+          "calls_per_step": 1.0,
+          "avg_us": 1.83
+        }
+      }
+    }
+  },
+  "Q38_D": {
+    "./D/16384": {
+      "ranks": 4,
+      "steps": 43.0,
+      "ops": {
+        "RecurrentGatedDeltaRule": {
+          "per_step_ms": 6.255,
+          "calls_per_step": 36.0,
+          "avg_us": 173.75
+        },
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 5.655,
+          "calls_per_step": 14.0,
+          "avg_us": 403.93
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 4.856,
+          "calls_per_step": 100.0,
+          "avg_us": 48.56
+        },
+        "MoeDistributeCombineV3": {
+          "per_step_ms": 4.076,
+          "calls_per_step": 50.0,
+          "avg_us": 81.52
+        },
+        "HcclLaunchAicpuKernel": {
+          "per_step_ms": 3.605,
+          "calls_per_step": 115.0,
+          "avg_us": 31.35
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 3.26,
+          "calls_per_step": 97.0,
+          "avg_us": 33.61
+        },
+        "MoeDistributeDispatchV3": {
+          "per_step_ms": 3.066,
+          "calls_per_step": 50.0,
+          "avg_us": 61.31
+        },
+        "MatMulV3": {
+          "per_step_ms": 2.821,
+          "calls_per_step": 192.0,
+          "avg_us": 14.69
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 2.49,
+          "calls_per_step": 100.0,
+          "avg_us": 24.9
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 2.037,
+          "calls_per_step": 176.0,
+          "avg_us": 11.58
+        },
+        "CausalConv1d": {
+          "per_step_ms": 1.176,
+          "calls_per_step": 36.0,
+          "avg_us": 32.68
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 1.082,
+          "calls_per_step": 96.0,
+          "avg_us": 11.28
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 0.871,
+          "calls_per_step": 150.0,
+          "avg_us": 5.81
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 0.732,
+          "calls_per_step": 12.0,
+          "avg_us": 61.03
+        },
+        "TensorMove": {
+          "per_step_ms": 0.487,
+          "calls_per_step": 46.0,
+          "avg_us": 10.6
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 0.406,
+          "calls_per_step": 36.0,
+          "avg_us": 11.27
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 0.378,
+          "calls_per_step": 50.0,
+          "avg_us": 7.56
+        },
+        "_resample_kernel": {
+          "per_step_ms": 0.332,
+          "calls_per_step": 1.0,
+          "avg_us": 331.57
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.283,
+          "calls_per_step": 26.0,
+          "avg_us": 10.88
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 0.253,
+          "calls_per_step": 50.0,
+          "avg_us": 5.06
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 0.227,
+          "calls_per_step": 36.0,
+          "avg_us": 6.32
+        },
+        "_prepare_qsa_gbsa_rows_kernel": {
+          "per_step_ms": 0.223,
+          "calls_per_step": 14.0,
+          "avg_us": 15.93
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.219,
+          "calls_per_step": 12.0,
+          "avg_us": 18.29
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.201,
+          "calls_per_step": 2.0,
+          "avg_us": 100.72
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.181,
+          "calls_per_step": 3.0,
+          "avg_us": 60.23
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.177,
+          "calls_per_step": 3.0,
+          "avg_us": 58.98
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 0.163,
+          "calls_per_step": 12.0,
+          "avg_us": 13.56
+        },
+        "Cast": {
+          "per_step_ms": 0.15,
+          "calls_per_step": 100.0,
+          "avg_us": 1.5
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.144,
+          "calls_per_step": 2.0,
+          "avg_us": 72.05
+        },
+        "Transpose": {
+          "per_step_ms": 0.14,
+          "calls_per_step": 8.0,
+          "avg_us": 17.51
+        },
+        "_ple_conv_spec_writeback_kernel": {
+          "per_step_ms": 0.135,
+          "calls_per_step": 1.0,
+          "avg_us": 135.36
+        },
+        "_compute_local_logits_stats_kernel": {
+          "per_step_ms": 0.123,
+          "calls_per_step": 1.0,
+          "avg_us": 123.18
+        },
+        "Mul": {
+          "per_step_ms": 0.122,
+          "calls_per_step": 40.0,
+          "avg_us": 3.05
+        },
+        "_ple_conv_spec_kernel": {
+          "per_step_ms": 0.119,
+          "calls_per_step": 1.0,
+          "avg_us": 119.39
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.106,
+          "calls_per_step": 24.0,
+          "avg_us": 4.42
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.102,
+          "calls_per_step": 14.0,
+          "avg_us": 7.31
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.102,
+          "calls_per_step": 1.0,
+          "avg_us": 102.19
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.098,
+          "calls_per_step": 24.0,
+          "avg_us": 4.1
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 0.094,
+          "calls_per_step": 12.0,
+          "avg_us": 7.84
+        },
+        "Add": {
+          "per_step_ms": 0.093,
+          "calls_per_step": 43.0,
+          "avg_us": 2.16
+        },
+        "ArgMaxV2": {
+          "per_step_ms": 0.091,
+          "calls_per_step": 2.0,
+          "avg_us": 45.56
+        },
+        "Sub": {
+          "per_step_ms": 0.087,
+          "calls_per_step": 50.0,
+          "avg_us": 1.75
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 0.087,
+          "calls_per_step": 1.0,
+          "avg_us": 86.8
+        },
+        "Index": {
+          "per_step_ms": 0.075,
+          "calls_per_step": 20.0,
+          "avg_us": 3.77
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.068,
+          "calls_per_step": 12.0,
+          "avg_us": 5.64
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.063,
+          "calls_per_step": 12.0,
+          "avg_us": 5.29
+        },
+        "GatherV2": {
+          "per_step_ms": 0.061,
+          "calls_per_step": 27.0,
+          "avg_us": 2.26
+        },
+        "Fill": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 40.0,
+          "avg_us": 1.48
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.058,
+          "calls_per_step": 8.0,
+          "avg_us": 7.28
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 33.0,
+          "avg_us": 1.74
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.056,
+          "calls_per_step": 12.0,
+          "avg_us": 4.69
+        },
+        "_hc_combine_final_norm_segmented_kernel": {
+          "per_step_ms": 0.053,
+          "calls_per_step": 4.0,
+          "avg_us": 13.28
+        },
+        "Slice": {
+          "per_step_ms": 0.05,
+          "calls_per_step": 13.0,
+          "avg_us": 3.81
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.048,
+          "calls_per_step": 24.0,
+          "avg_us": 2.0
+        },
+        "NotEqual": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 3.0,
+          "avg_us": 14.97
+        },
+        "ConcatD": {
+          "per_step_ms": 0.043,
+          "calls_per_step": 11.0,
+          "avg_us": 3.95
+        },
+        "Minimum": {
+          "per_step_ms": 0.042,
+          "calls_per_step": 21.0,
+          "avg_us": 1.99
+        },
+        "_hc_gate_mix_kernel": {
+          "per_step_ms": 0.041,
+          "calls_per_step": 6.0,
+          "avg_us": 6.9
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.04,
+          "calls_per_step": 8.0,
+          "avg_us": 5.04
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.04,
+          "calls_per_step": 8.0,
+          "avg_us": 5.03
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.04,
+          "calls_per_step": 29.0,
+          "avg_us": 1.36
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.039,
+          "calls_per_step": 24.0,
+          "avg_us": 1.63
+        },
+        "SelectV2": {
+          "per_step_ms": 0.035,
+          "calls_per_step": 20.0,
+          "avg_us": 1.75
+        },
+        "Less": {
+          "per_step_ms": 0.033,
+          "calls_per_step": 19.0,
+          "avg_us": 1.73
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.032,
+          "calls_per_step": 2.0,
+          "avg_us": 15.85
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.03,
+          "calls_per_step": 5.0,
+          "avg_us": 6.04
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.026,
+          "calls_per_step": 1.0,
+          "avg_us": 26.23
+        },
+        "AsStrided": {
+          "per_step_ms": 0.025,
+          "calls_per_step": 4.0,
+          "avg_us": 6.18
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 7.0,
+          "avg_us": 3.03
+        },
+        "FloorMod": {
+          "per_step_ms": 0.019,
+          "calls_per_step": 8.0,
+          "avg_us": 2.39
+        },
+        "_hc_down_silu_inject_kernel": {
+          "per_step_ms": 0.019,
+          "calls_per_step": 4.0,
+          "avg_us": 4.74
+        },
+        "Range": {
+          "per_step_ms": 0.019,
+          "calls_per_step": 10.0,
+          "avg_us": 1.87
+        },
+        "_compress_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.018,
+          "calls_per_step": 2.0,
+          "avg_us": 9.21
+        },
+        "_pack_qsa_group_indices_and_store_kv_kernel": {
+          "per_step_ms": 0.018,
+          "calls_per_step": 2.0,
+          "avg_us": 8.85
+        },
+        "_grouped_gemma_rmsnorm_kernel": {
+          "per_step_ms": 0.017,
+          "calls_per_step": 2.0,
+          "avg_us": 8.47
+        },
+        "_categorical_finalize_kernel": {
+          "per_step_ms": 0.015,
+          "calls_per_step": 1.0,
+          "avg_us": 15.31
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.013,
+          "calls_per_step": 3.0,
+          "avg_us": 4.27
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.24
+        },
+        "_qsa_sigmoid_mul_kernel": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 2.0,
+          "avg_us": 5.57
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 1.0,
+          "avg_us": 10.03
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 1.0,
+          "avg_us": 10.02
+        },
+        "_cached_decode_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 1.0,
+          "avg_us": 9.54
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.25
+        },
+        "_probabilistic_rejection_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 9.1
+        },
+        "LogicalNot": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 4.0,
+          "avg_us": 2.14
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 7.95
+        },
+        "Cumsum": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 3.0,
+          "avg_us": 2.49
+        },
+        "_prepare_decode_inputs_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 7.43
+        },
+        "_hc_silu_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 2.0,
+          "avg_us": 3.71
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 3.0,
+          "avg_us": 2.36
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.65
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 6.4
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 3.0,
+          "avg_us": 2.0
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 5.98
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 3.0,
+          "avg_us": 1.78
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.27
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.17
+        },
+        "_gather_draft_sampled_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.03
+        },
+        "Tile": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.74
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.45
+        },
+        "_update_draft_inputs_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.09
+        },
+        "_expand_idx_mapping_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.06
+        },
+        "ReduceSum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.91
+        },
+        "_graph_state_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.14
+        }
+      }
+    },
+    "./D/131072": {
+      "ranks": 4,
+      "steps": 57.0,
+      "ops": {
+        "HixlBatchGet": {
+          "per_step_ms": 8.981,
+          "calls_per_step": 58.64,
+          "avg_us": 153.15
+        },
+        "GroupedMatmul": {
+          "per_step_ms": 4.949,
+          "calls_per_step": 100.0,
+          "avg_us": 49.49
+        },
+        "HcclLaunchAicpuKernel": {
+          "per_step_ms": 4.111,
+          "calls_per_step": 115.0,
+          "avg_us": 35.75
+        },
+        "GenericBlockSparseAttention": {
+          "per_step_ms": 3.469,
+          "calls_per_step": 14.0,
+          "avg_us": 247.81
+        },
+        "RecurrentGatedDeltaRule": {
+          "per_step_ms": 3.29,
+          "calls_per_step": 36.0,
+          "avg_us": 91.38
+        },
+        "TextGatedResidual": {
+          "per_step_ms": 2.68,
+          "calls_per_step": 97.0,
+          "avg_us": 27.63
+        },
+        "SwigluGroupQuant": {
+          "per_step_ms": 2.553,
+          "calls_per_step": 100.0,
+          "avg_us": 25.53
+        },
+        "QuantLightningIndexerV2": {
+          "per_step_ms": 2.4,
+          "calls_per_step": 12.0,
+          "avg_us": 199.98
+        },
+        "MoeDistributeCombineV3": {
+          "per_step_ms": 2.309,
+          "calls_per_step": 50.0,
+          "avg_us": 46.18
+        },
+        "MoeDistributeDispatchV3": {
+          "per_step_ms": 2.185,
+          "calls_per_step": 50.0,
+          "avg_us": 43.69
+        },
+        "MatMulV3": {
+          "per_step_ms": 2.136,
+          "calls_per_step": 192.0,
+          "avg_us": 11.12
+        },
+        "QuantBatchMatmulV3": {
+          "per_step_ms": 1.533,
+          "calls_per_step": 176.0,
+          "avg_us": 8.71
+        },
+        "DynamicMxQuant": {
+          "per_step_ms": 0.808,
+          "calls_per_step": 150.0,
+          "avg_us": 5.39
+        },
+        "CausalConv1d": {
+          "per_step_ms": 0.713,
+          "calls_per_step": 36.0,
+          "avg_us": 19.79
+        },
+        "_hc_combine_final_rowpair_kernel": {
+          "per_step_ms": 0.695,
+          "calls_per_step": 96.0,
+          "avg_us": 7.24
+        },
+        "LightningIndexerV2": {
+          "per_step_ms": 0.483,
+          "calls_per_step": 2.0,
+          "avg_us": 241.57
+        },
+        "TensorMove": {
+          "per_step_ms": 0.448,
+          "calls_per_step": 39.3,
+          "avg_us": 11.39
+        },
+        "MoeGatingTopK": {
+          "per_step_ms": 0.304,
+          "calls_per_step": 50.0,
+          "avg_us": 6.07
+        },
+        "_layer_norm_fwd_1pass_kernel_npu": {
+          "per_step_ms": 0.261,
+          "calls_per_step": 36.0,
+          "avg_us": 7.26
+        },
+        "_qsa_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.219,
+          "calls_per_step": 26.0,
+          "avg_us": 8.43
+        },
+        "LightningIndexerV2Metadata": {
+          "per_step_ms": 0.216,
+          "calls_per_step": 2.0,
+          "avg_us": 107.88
+        },
+        "fused_gdn_projection_prepare_kernel": {
+          "per_step_ms": 0.212,
+          "calls_per_step": 36.0,
+          "avg_us": 5.9
+        },
+        "_shared_expert_gate_add_kernel": {
+          "per_step_ms": 0.21,
+          "calls_per_step": 50.0,
+          "avg_us": 4.21
+        },
+        "GenericBlockSparseAttentionMetadata": {
+          "per_step_ms": 0.201,
+          "calls_per_step": 3.0,
+          "avg_us": 67.0
+        },
+        "SearchSorted": {
+          "per_step_ms": 0.175,
+          "calls_per_step": 3.0,
+          "avg_us": 58.36
+        },
+        "_prepare_qsa_gbsa_rows_kernel": {
+          "per_step_ms": 0.162,
+          "calls_per_step": 14.0,
+          "avg_us": 11.6
+        },
+        "_resample_kernel": {
+          "per_step_ms": 0.157,
+          "calls_per_step": 1.0,
+          "avg_us": 156.66
+        },
+        "split_qkv_rmsnorm_mrope_kernel": {
+          "per_step_ms": 0.154,
+          "calls_per_step": 12.0,
+          "avg_us": 12.83
+        },
+        "Cast": {
+          "per_step_ms": 0.145,
+          "calls_per_step": 100.0,
+          "avg_us": 1.45
+        },
+        "_compress_qsa_groups_kernel": {
+          "per_step_ms": 0.121,
+          "calls_per_step": 12.0,
+          "avg_us": 10.06
+        },
+        "Mul": {
+          "per_step_ms": 0.112,
+          "calls_per_step": 40.0,
+          "avg_us": 2.8
+        },
+        "ConcatD": {
+          "per_step_ms": 0.107,
+          "calls_per_step": 28.54,
+          "avg_us": 3.76
+        },
+        "QuantLightningIndexerV2Metadata": {
+          "per_step_ms": 0.107,
+          "calls_per_step": 1.0,
+          "avg_us": 106.99
+        },
+        "_store_qsa_rows_kernel": {
+          "per_step_ms": 0.096,
+          "calls_per_step": 24.0,
+          "avg_us": 4.0
+        },
+        "Transpose": {
+          "per_step_ms": 0.093,
+          "calls_per_step": 8.0,
+          "avg_us": 11.6
+        },
+        "_quantize_qsa_indexer_kernel": {
+          "per_step_ms": 0.092,
+          "calls_per_step": 24.0,
+          "avg_us": 3.85
+        },
+        "Sub": {
+          "per_step_ms": 0.087,
+          "calls_per_step": 50.81,
+          "avg_us": 1.71
+        },
+        "Add": {
+          "per_step_ms": 0.086,
+          "calls_per_step": 43.0,
+          "avg_us": 1.99
+        },
+        "_store_qsa_key_position_rows_kernel": {
+          "per_step_ms": 0.082,
+          "calls_per_step": 14.0,
+          "avg_us": 5.86
+        },
+        "_pack_qsa_group_indices_kernel": {
+          "per_step_ms": 0.077,
+          "calls_per_step": 12.0,
+          "avg_us": 6.39
+        },
+        "_ple_conv_spec_writeback_kernel": {
+          "per_step_ms": 0.072,
+          "calls_per_step": 1.0,
+          "avg_us": 72.01
+        },
+        "Index": {
+          "per_step_ms": 0.07,
+          "calls_per_step": 20.0,
+          "avg_us": 3.51
+        },
+        "Fill": {
+          "per_step_ms": 0.064,
+          "calls_per_step": 43.69,
+          "avg_us": 1.46
+        },
+        "_ple_conv_spec_kernel": {
+          "per_step_ms": 0.064,
+          "calls_per_step": 1.0,
+          "avg_us": 63.96
+        },
+        "ZerosLike": {
+          "per_step_ms": 0.061,
+          "calls_per_step": 22.09,
+          "avg_us": 2.76
+        },
+        "_compute_local_logits_stats_kernel": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 1.0,
+          "avg_us": 59.44
+        },
+        "Sigmoid": {
+          "per_step_ms": 0.059,
+          "calls_per_step": 12.0,
+          "avg_us": 4.9
+        },
+        "GatherV2": {
+          "per_step_ms": 0.058,
+          "calls_per_step": 27.0,
+          "avg_us": 2.16
+        },
+        "_lookup_quantized": {
+          "per_step_ms": 0.057,
+          "calls_per_step": 1.0,
+          "avg_us": 57.29
+        },
+        "_store_qsa_mxfp8_kv_kernel": {
+          "per_step_ms": 0.056,
+          "calls_per_step": 12.0,
+          "avg_us": 4.64
+        },
+        "AscendQuantV2": {
+          "per_step_ms": 0.055,
+          "calls_per_step": 12.0,
+          "avg_us": 4.59
+        },
+        "ClipByValueV2": {
+          "per_step_ms": 0.054,
+          "calls_per_step": 33.0,
+          "avg_us": 1.63
+        },
+        "FloorDiv": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 24.0,
+          "avg_us": 1.88
+        },
+        "Slice": {
+          "per_step_ms": 0.045,
+          "calls_per_step": 13.0,
+          "avg_us": 3.44
+        },
+        "MaskedFill": {
+          "per_step_ms": 0.043,
+          "calls_per_step": 8.0,
+          "avg_us": 5.42
+        },
+        "Minimum": {
+          "per_step_ms": 0.041,
+          "calls_per_step": 21.0,
+          "avg_us": 1.95
+        },
+        "RmsNorm": {
+          "per_step_ms": 0.041,
+          "calls_per_step": 8.0,
+          "avg_us": 5.08
+        },
+        "LogicalAnd": {
+          "per_step_ms": 0.039,
+          "calls_per_step": 29.0,
+          "avg_us": 1.35
+        },
+        "GreaterEqual": {
+          "per_step_ms": 0.039,
+          "calls_per_step": 24.0,
+          "avg_us": 1.62
+        },
+        "AxpyV2": {
+          "per_step_ms": 0.038,
+          "calls_per_step": 8.0,
+          "avg_us": 4.78
+        },
+        "_hc_combine_final_norm_segmented_kernel": {
+          "per_step_ms": 0.036,
+          "calls_per_step": 4.0,
+          "avg_us": 9.01
+        },
+        "ArgMaxV2": {
+          "per_step_ms": 0.035,
+          "calls_per_step": 2.0,
+          "avg_us": 17.72
+        },
+        "SelectV2": {
+          "per_step_ms": 0.034,
+          "calls_per_step": 20.0,
+          "avg_us": 1.72
+        },
+        "_hc_gate_mix_kernel": {
+          "per_step_ms": 0.034,
+          "calls_per_step": 6.0,
+          "avg_us": 5.71
+        },
+        "Less": {
+          "per_step_ms": 0.033,
+          "calls_per_step": 19.0,
+          "avg_us": 1.74
+        },
+        "_token_request_mapping_kernel": {
+          "per_step_ms": 0.027,
+          "calls_per_step": 5.0,
+          "avg_us": 5.38
+        },
+        "NotEqual": {
+          "per_step_ms": 0.027,
+          "calls_per_step": 3.0,
+          "avg_us": 8.93
+        },
+        "AsStrided": {
+          "per_step_ms": 0.022,
+          "calls_per_step": 4.0,
+          "avg_us": 5.62
+        },
+        "_compute_slot_mappings_kernel": {
+          "per_step_ms": 0.022,
+          "calls_per_step": 2.0,
+          "avg_us": 11.16
+        },
+        "ViewCopy": {
+          "per_step_ms": 0.021,
+          "calls_per_step": 7.0,
+          "avg_us": 2.96
+        },
+        "Range": {
+          "per_step_ms": 0.019,
+          "calls_per_step": 10.4,
+          "avg_us": 1.85
+        },
+        "FloorMod": {
+          "per_step_ms": 0.018,
+          "calls_per_step": 8.0,
+          "avg_us": 2.24
+        },
+        "_hc_down_silu_inject_kernel": {
+          "per_step_ms": 0.017,
+          "calls_per_step": 4.0,
+          "avg_us": 4.24
+        },
+        "_ple_gate_kernel": {
+          "per_step_ms": 0.016,
+          "calls_per_step": 1.0,
+          "avg_us": 15.96
+        },
+        "_compress_qsa_groups_norm_mrope_store_segments_kernel": {
+          "per_step_ms": 0.015,
+          "calls_per_step": 2.0,
+          "avg_us": 7.62
+        },
+        "_pack_qsa_group_indices_and_store_kv_kernel": {
+          "per_step_ms": 0.014,
+          "calls_per_step": 2.0,
+          "avg_us": 7.03
+        },
+        "_grouped_gemma_rmsnorm_kernel": {
+          "per_step_ms": 0.013,
+          "calls_per_step": 2.0,
+          "avg_us": 6.6
+        },
+        "_categorical_finalize_kernel": {
+          "per_step_ms": 0.012,
+          "calls_per_step": 1.0,
+          "avg_us": 11.86
+        },
+        "Greater": {
+          "per_step_ms": 0.011,
+          "calls_per_step": 5.0,
+          "avg_us": 2.29
+        },
+        "_qsa_sigmoid_mul_kernel": {
+          "per_step_ms": 0.01,
+          "calls_per_step": 2.0,
+          "avg_us": 4.83
+        },
+        "_ple_ngram_ids_kernel": {
+          "per_step_ms": 0.009,
+          "calls_per_step": 1.0,
+          "avg_us": 8.93
+        },
+        "LogicalNot": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 4.0,
+          "avg_us": 2.1
+        },
+        "_probabilistic_rejection_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.0,
+          "avg_us": 8.22
+        },
+        "PadV3": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.4,
+          "avg_us": 5.77
+        },
+        "_prepare_prefill_inputs_kernel": {
+          "per_step_ms": 0.008,
+          "calls_per_step": 1.25,
+          "avg_us": 6.42
+        },
+        "_gather_block_tables_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 7.26
+        },
+        "_prepare_qsa_lengths_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 3.0,
+          "avg_us": 2.35
+        },
+        "_post_update_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 7.01
+        },
+        "_prepare_decode_inputs_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 1.0,
+          "avg_us": 6.95
+        },
+        "Cumsum": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 3.0,
+          "avg_us": 2.28
+        },
+        "_hc_silu_kernel": {
+          "per_step_ms": 0.007,
+          "calls_per_step": 2.0,
+          "avg_us": 3.27
+        },
+        "_get_num_sampled_and_rejected_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 6.04
+        },
+        "Equal": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 3.0,
+          "avg_us": 2.01
+        },
+        "_prepare_pos_seq_lens_kernel": {
+          "per_step_ms": 0.006,
+          "calls_per_step": 1.0,
+          "avg_us": 5.58
+        },
+        "BroadcastTo": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 3.21,
+          "avg_us": 1.71
+        },
+        "_combine_sampled_and_draft_tokens_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 5.25
+        },
+        "_gather_draft_sampled_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.0,
+          "avg_us": 4.91
+        },
+        "_apply_write_kernel": {
+          "per_step_ms": 0.005,
+          "calls_per_step": 1.27,
+          "avg_us": 3.59
+        },
+        "Tile": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.42
+        },
+        "IndexPutV2": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.42
+        },
+        "_prepare_rope_positions_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 4.41
+        },
+        "_cached_decode_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 0.6,
+          "avg_us": 6.75
+        },
+        "ReduceSum": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.7
+        },
+        "_update_draft_inputs_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.7
+        },
+        "_scatter_num_accepted_kernel": {
+          "per_step_ms": 0.004,
+          "calls_per_step": 1.0,
+          "avg_us": 3.51
+        },
+        "_expand_idx_mapping_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.46
+        },
+        "_graph_state_kernel": {
+          "per_step_ms": 0.003,
+          "calls_per_step": 1.0,
+          "avg_us": 3.05
+        }
+      }
+    }
+  }
+}

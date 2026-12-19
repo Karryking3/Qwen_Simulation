@@ -11,3 +11,25 @@ Synced & refactored target repository (no global @register_op_estimator efficien
 How to apply on top of Ascend/msmodeling (95a2563e):
   git apply msmodeling_a5_c8_c4_calibration.patch
   # Or clone https://gitcode.com/Erkong/MindStudio-Modeling_1120.git at commit 28227540 directly.
+
+486T measured operator calibration
+  Use MindStudio-Modeling_1120 commit 08470f82 or apply the incremental
+  patch in the MindStudio root on top of 28227540.
+  git apply <path-to-patches>/a5_486t_measured.patch
+
+Offline reproduction from A5-C8-C4-Calibration
+  Set MSMODELING_DIR to the MindStudio checkout. Use its TensorCast dependencies,
+  Python 3.11 or newer, ijson and, for paired checks, SQLite with deserialize.
+  The examples use ARCHIVES as a placeholder for the local profiling directory.
+
+  python -B scripts/replay_486t.py P data/486t_nostack --nostack
+  python -B scripts/replay_486t.py D data/486t_nostack --nostack
+  python -B scripts/validate_limit_and_roofline.py --measured-486t ARCHIVES --nostack
+
+  The five Qwen4-nostack archives generate data/486t_nostack/profile.json.
+  Add --paired to the last command to compare matching shapes against the
+  Qwen4-5case captures. For a separate stack-enabled replay, use data/486t
+  and omit --nostack from all three commands.
+
+  Pass the generated profile to predict_486t_us for supported device kernels.
+  Service latency, idle gaps and profiler shutdown delays are excluded.

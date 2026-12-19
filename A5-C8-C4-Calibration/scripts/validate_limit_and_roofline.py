@@ -14,6 +14,13 @@ for p in (str(_HERE), _MSMODELING):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+# Allow the 486T capture audit to run without loading the model or any
+# simulator overrides. The legacy 425T report remains available separately.
+if __name__ == "__main__" and sys.argv[1:2] == ["--measured-486t"]:
+    from audit_486t import main as measured_486t
+    measured_486t(sys.argv[2:])
+    raise SystemExit(0)
+
 import short_calib
 import compact_calib
 import calib_quant
@@ -235,7 +242,7 @@ def build_operator_roofline_audit():
             })
     out = OUT_DIR / "operator_roofline_audit.csv"
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print("=== OPERATOR ROOFLINE AUDIT SAVED:", out, f"({len(rows)} rows) ===", flush=True)
@@ -285,6 +292,9 @@ def build_same_concurrency_check():
 
 
 if __name__ == "__main__":
-    build_anchor_comparison()
-    build_operator_roofline_audit()
-    build_same_concurrency_check()
+    if sys.argv[1:] == ["--roofline-only"]:
+        build_operator_roofline_audit()
+    else:
+        build_anchor_comparison()
+        build_operator_roofline_audit()
+        build_same_concurrency_check()

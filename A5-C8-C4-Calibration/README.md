@@ -4,7 +4,7 @@
 
 > **核心原则纠正（回应 [Issue #6](https://github.com/Karryking3/Qwen_Simulation/issues/6)）**
 > 1. 仿真的目标是**摸清 `486T 32C` 硬件与算法下可达到的极限性能上界**，**不应**用早期 `425T 28C` 工程样机 trace 中的软件低效率去全局拟合/压低 `ATLAS_950_486T_96G` 的仿真估算器。
-> 2. 本次代码已全面同步上游 `Ascend/msmodeling`（`95a2563e`，含 `#802` QSA Indexer 无条件 TP 复制与 `#1347`）、`yuyinkai1/MindStudio-Modeling_1120` 与 `codex/hopper-qwen-calibration` 到 [`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120)（`0c34c3bb`）。
+> 2. 本次代码已全面同步上游 `Ascend/msmodeling`（`95a2563e`，含 `#802` QSA Indexer 无条件 TP 复制与 `#1347`）、`yuyinkai1/MindStudio-Modeling_1120` 与 `codex/hopper-qwen-calibration` 到 [`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120)（`08470f82`，含 `HBM_TB_S = 4 TiB/s` 单位修正与 486T 算子校准 helpers）。
 > 3. 已**彻底移除所有全局 `@register_op_estimator(..., override=True)` 效率补丁**，仅保留真实结构性/载荷修复，并新增独立纯算子 Roofline 下界分析模块 [a5_qwen_calibration.py](patches/a5_qwen_calibration.py) 对标早期 `425T 28C` Profiling。
 
 ## 核心三档对照总览（425T 28C 实测 → `×1.30` 折算 → 486T 32C 原生极限）
@@ -258,7 +258,7 @@
 1. 克隆已同步完整源码的分支（零全局 `@register_op_estimator` 效率覆盖）：
 ```bash
 git clone https://gitcode.com/Erkong/MindStudio-Modeling_1120.git
-cd MindStudio-Modeling_1120 && git checkout 0c34c3bb
+cd MindStudio-Modeling_1120 && git checkout 08470f82
 ```
 2. 执行 3 档审计与全量极限扫描（可通过环境变量指定 `MSMODELING_DIR` / `QWEN4_MODEL_DIR` / `Q38_MODEL_DIR`）：
 ```bash

@@ -1,7 +1,7 @@
 model,quant,scenario,phase,tier,mode,mem_util,concurrency,kv_blocks,block_size,weight_gb,device_latency_ms,sla_ms,sla_pass,eff_acc,tpot_ms,device_ttft_ms,new_tps_per_card,equiv_tps_per_card,tps_total,scaled_486t_1p3x_tps_card,uniform_qps,poisson_qps,poisson_new_tps_card,poisson_equiv_tps_card,poisson_p99_ms,notes
-Qwen4-35B-A3B,C8_std,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,381.93,2000.0,True,1.0,-,381.93,42897.5,42897.5,42897.5,26006.3,2.613,2.328,38137.6,38137.6,5993.3,chunks=2
-Qwen4-35B-A3B,C8_std,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,3180.41,15000.0,True,1.0,-,3180.41,41212.4,41212.4,41212.4,21957.9,0.314,0.275,36053.5,36053.5,45394.2,chunks=16
-Qwen4-35B-A3B,C8_std,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,333.78,7000.0,True,1.0,-,333.78,39268.4,392689.8,39268.4,-,2.99,2.947,38621.1,386216.5,11259.8,chunks=2
+Qwen4-35B-A3B,C8_std,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,382.04,2000.0,True,1.0,-,382.04,42886.1,42886.1,42886.1,26006.3,2.612,2.327,38126.3,38126.3,5993.5,chunks=2
+Qwen4-35B-A3B,C8_std,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,3190.27,15000.0,True,1.0,-,3190.27,41084.9,41084.9,41084.9,21957.9,0.313,0.274,35922.2,35922.2,45382.8,chunks=16
+Qwen4-35B-A3B,C8_std,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,383.22,7000.0,True,1.0,-,383.22,34202.4,342029.2,34202.4,-,2.604,2.536,33238.5,332390.0,12600.0,chunks=2
 Qwen4-35B-A3B,C8_std,D1,Decode,cap128,MTP2_real,0.90,128,4250,1152,23.2,28.27,20.0,True,2.561,11.04,-,11595.9,11595.9,11595.9,-,-,-,-,-,-,b_max_kv=141
 Qwen4-35B-A3B,C8_std,D1,Decode,kv_limit,MTP2_real,0.90,141,4250,1152,23.2,29.8,20.0,True,2.561,11.64,-,12118.1,12118.1,12118.1,7089.4,-,-,-,-,-,b_max_kv=141
 Qwen4-35B-A3B,C8_std,D1,Decode,compute_20ms_limit,MTP2_real,unconstrained,320,4250,1152,23.2,50.85,20.0,True,2.561,19.86,-,16115.1,16115.1,16115.1,-,-,-,-,-,-,b_max_kv=141
@@ -38,9 +38,9 @@ Qwen4-35B-A3B,C8_std,D2,Decode,compute_20ms_limit,MTP3_ref,unconstrained,196,425
 Qwen4-35B-A3B,C8_std,D2,Decode,cap128,MTP3_ref,0.95,35,4614,1152,23.67,21.79,20.0,True,2.8,7.78,-,4497.9,4497.9,4497.9,-,-,-,-,-,-,b_max_kv=35
 Qwen4-35B-A3B,C8_std,D2,Decode,kv_limit,MTP3_ref,0.95,35,4614,1152,23.67,21.79,20.0,True,2.8,7.78,-,4497.9,4497.9,4497.9,-,-,-,-,-,-,b_max_kv=35
 Qwen4-35B-A3B,C8_std,D2,Decode,compute_20ms_limit,MTP3_ref,unconstrained,196,4614,1152,23.67,55.51,20.0,True,2.8,19.82,-,9886.8,9886.8,9886.8,-,-,-,-,-,-,b_max_kv=35
-Qwen4-35B-A3B,C8_prof,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,417.17,2000.0,True,1.0,-,417.17,39273.9,39273.9,39273.9,26006.3,2.392,2.103,34455.9,34455.9,6046.6,chunks=2
-Qwen4-35B-A3B,C8_prof,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,3462.32,15000.0,True,1.0,-,3462.32,37856.7,37856.7,37856.7,21957.9,0.288,0.249,32610.9,32610.9,46169.7,chunks=16
-Qwen4-35B-A3B,C8_prof,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,361.81,7000.0,True,1.0,-,361.81,36225.7,362262.7,36225.7,-,2.758,2.699,35373.4,353739.0,12205.5,chunks=2
+Qwen4-35B-A3B,C8_prof,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,417.27,2000.0,True,1.0,-,417.27,39264.3,39264.3,39264.3,26006.3,2.392,2.102,34446.1,34446.1,6046.7,chunks=2
+Qwen4-35B-A3B,C8_prof,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,3472.19,15000.0,True,1.0,-,3472.19,37749.1,37749.1,37749.1,21957.9,0.287,0.248,32500.7,32500.7,46227.5,chunks=16
+Qwen4-35B-A3B,C8_prof,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,21.29,413.96,7000.0,True,1.0,-,413.96,31662.8,316633.2,31662.8,-,2.411,2.334,30587.3,305878.0,13071.2,chunks=2
 Qwen4-35B-A3B,C8_prof,D1,Decode,cap128,MTP2_real,0.90,128,4250,1152,24.15,28.73,20.0,True,2.561,11.22,-,11410.3,11410.3,11410.3,-,-,-,-,-,-,b_max_kv=141
 Qwen4-35B-A3B,C8_prof,D1,Decode,kv_limit,MTP2_real,0.90,141,4250,1152,24.15,30.35,20.0,True,2.561,11.85,-,11899.7,11899.7,11899.7,7089.4,-,-,-,-,-,b_max_kv=141
 Qwen4-35B-A3B,C8_prof,D1,Decode,compute_20ms_limit,MTP2_real,unconstrained,304,4250,1152,24.15,50.61,20.0,True,2.561,19.76,-,15383.6,15383.6,15383.6,-,-,-,-,-,-,b_max_kv=141
@@ -77,9 +77,9 @@ Qwen4-35B-A3B,C8_prof,D2,Decode,compute_20ms_limit,MTP3_ref,unconstrained,192,42
 Qwen4-35B-A3B,C8_prof,D2,Decode,cap128,MTP3_ref,0.95,35,4614,1152,24.63,21.71,20.0,True,2.8,7.75,-,4515.1,4515.1,4515.1,-,-,-,-,-,-,b_max_kv=35
 Qwen4-35B-A3B,C8_prof,D2,Decode,kv_limit,MTP3_ref,0.95,35,4614,1152,24.63,21.71,20.0,True,2.8,7.75,-,4515.1,4515.1,4515.1,-,-,-,-,-,-,b_max_kv=35
 Qwen4-35B-A3B,C8_prof,D2,Decode,compute_20ms_limit,MTP3_ref,unconstrained,192,4614,1152,24.63,55.98,20.0,True,2.8,19.99,-,9603.7,9603.7,9603.7,-,-,-,-,-,-,b_max_kv=35
-Qwen4-35B-A3B,C4_std,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,358.3,2000.0,True,1.0,-,358.3,45726.9,45726.9,45726.9,-,2.785,2.501,40976.8,40976.8,5945.1,chunks=2
-Qwen4-35B-A3B,C4_std,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,2991.34,15000.0,True,1.0,-,2991.34,43817.2,43817.2,43817.2,-,0.334,0.295,38729.4,38729.4,45219.7,chunks=16
-Qwen4-35B-A3B,C4_std,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,315.54,7000.0,True,1.0,-,315.54,41538.5,415391.5,41538.5,-,3.163,3.129,41005.7,410063.1,10777.6,chunks=2
+Qwen4-35B-A3B,C4_std,P1,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,358.39,2000.0,True,1.0,-,358.39,45715.7,45715.7,45715.7,-,2.785,2.5,40965.4,40965.4,5945.5,chunks=2
+Qwen4-35B-A3B,C4_std,P2,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,2999.64,15000.0,True,1.0,-,2999.64,43696.0,43696.0,43696.0,-,0.333,0.295,38604.9,38604.9,45223.8,chunks=16
+Qwen4-35B-A3B,C4_std,P3,Prefill,device_limit,chunk8192,0.90,1,-,-,20.36,355.23,7000.0,True,1.0,-,355.23,36897.2,368977.2,36897.2,-,2.809,2.753,36086.3,360869.0,11983.4,chunks=2
 Qwen4-35B-A3B,C4_std,D1,Decode,cap128,MTP2_real,0.90,128,4056,2304,23.2,27.96,20.0,True,2.395,11.68,-,10963.2,10963.2,10963.2,-,-,-,-,-,-,b_max_kv=184
 Qwen4-35B-A3B,C4_std,D1,Decode,kv_limit,MTP2_real,0.90,184,4056,2304,23.2,34.41,20.0,True,2.395,14.37,-,12805.7,12805.7,12805.7,-,-,-,-,-,-,b_max_kv=184
 Qwen4-35B-A3B,C4_std,D1,Decode,compute_20ms_limit,MTP2_real,unconstrained,296,4056,2304,23.2,47.31,20.0,True,2.395,19.75,-,14983.6,14983.6,14983.6,-,-,-,-,-,-,b_max_kv=184

@@ -6,11 +6,11 @@ Synced fork commits:
 - codex/hopper-qwen-calibration (e689a9ad, standalone Hopper work model)
 
 Synced & refactored target repository (no global @register_op_estimator efficiency overrides):
-- https://gitcode.com/Erkong/MindStudio-Modeling_1120.git (A5 baseline: 0c34c3bb; latest HEAD incl. standalone A3 calibration: 28227540)
+- https://gitcode.com/Erkong/MindStudio-Modeling_1120.git (A5 baseline: 0c34c3bb; A3: 28227540; A5 486T calibration: 08470f82; latest HEAD incl. upstream fc4a8e40: 4930b138)
 
 How to apply on top of Ascend/msmodeling (95a2563e):
   git apply msmodeling_a5_c8_c4_calibration.patch
-  # Or clone https://gitcode.com/Erkong/MindStudio-Modeling_1120.git at commit 28227540 directly.
+  # Or clone https://gitcode.com/Erkong/MindStudio-Modeling_1120.git at commit 4930b138 directly.
 
 486T measured operator calibration
   Use MindStudio-Modeling_1120 commit 08470f82 or apply the incremental

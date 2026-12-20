@@ -1,23 +1,16 @@
 # Ascend A5 (`ATLAS_950_486T_96G`) 极限性能仿真与 425T 实测 Roofline 审计报告（C8 / C4）
 
-## 1. 仿真目标修正：从“1:1 拟合 425T 样机实测”回到“486T 32C 硬件极限性能”
+## 1. 仿真口径与物理修复说明
 
-在早期版本（`fc8d965`）中，校准脚本将 `28 核 425T` 工程样机 trace 中的软件低效（例如未融合的 `GDN`、`IndexScore`、`HC`、`QSA` 内核启动与内存搬运损耗）以全局 `@register_op_estimator(..., override=True)` 强制写入 `ATLAS_950_486T_96G`，导致 `Qwen4 D1` 吞吐被腰斩（`5,643` vs `12,118 ~ 16,115 tok/s`），掩盖了目标硬件真正的理论吞吐上限。
-
-经硬件排查与目标重对齐，本次确立以下核心建模与评测体系：
-1. **区分真实实测设备与目标仿真设备**：
-   - Profiling 实测平台经 `npu-smi info` 核实为 `28` 个 AICore @ `1650 MHz`（`Chip.C425T`，`425T / 378 BF16 / 756 FP8 / 1512 FP4` 物理峰值组）。
-   - 目标评测设备 `ATLAS_950_486T_96G` 为 `32` 核满配版（`486T / 432 BF16 / 865 FP8 / 1730 FP4`，`96 GB HBM`，`4.0 TB/s`，`compute_efficiency = 0.9`、`memory_efficiency = 0.8`、`comm_efficiency = 0.85`）。
-   - 依据算力密度与核数（`28C -> 32C`，`425T -> 486T`）变化，早期 `425T 28C` 实测轨迹按 **提速 `+30%`（`SCALE_425T_TO_486T = 1.30`，时延 `÷ 1.30`、吞吐 `× 1.30`）** 折算为“仅升级硬件、不改软件”的 `486T` 参考基线。
-2. **代码同步与架构重构（[`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `08470f82`）**：
-   - 已与上游 `Ascend/msmodeling`（`95a2563e`，含 `#802` 与 `#1347`）、`yuyinkai1/MindStudio-Modeling_1120` 与 `codex/hopper-qwen-calibration` 完成合入并解决全部冲突。
-   - **删除全局效率 override**：彻底移除 `a5_qwen4_calibration.py` 及所有 `@register_op_estimator(..., override=True)`；所有主表性能直接由 `ATLAS_950_486T_96G` 原生 TensorCast 分析引擎给出。
-   - **仅保留结构性/载荷正确性修复**：
-     - `qwen4_exp` / `qwen4_moe` 传入 `cache_position`，排除 30/36 层 GDN 的 KV 占用，修复 Decode 误退化为 Prefill `chunk` 以及 MTP3 展平导致 GDN 状态数 3 倍放大。
-     - 对齐 `#802` 在 `qwen4_exp` 与 `qwen4_moe` 上执行无条件 4-head TP 复制 `QSA Indexer`，防止 `TP>1` 时多算子规模失真或报错。
-     - 保留 PLE DDR lookup（`TENSOR_CAST_PLE_ELEM_BYTES = 1.03125`）、QSA KV 字节率（C8 `1.03125 B` / C4 `0.53125 B`）与 Prefill `+1` MTP 层开销。
-     - 修正 `Qwen3.8` `MTP3_ref` 有效接受长度为 **`eff_acc = 3.1`**（`1 + 2.1`，此前误按 `2.1`）。
-   - **新增独立 Roofline 下界工具**：[a5_qwen_calibration.py](patches/a5_qwen_calibration.py)（参考 `hopper_qwen_calibration.py` 接口规范，纯理论算子 Work/Roofline 下界计算，不注册任何全局钩子），配套单元测试 `tests/regression/tensor_cast/test_a5_qwen_calibration.py`。
+- 源码同步：[`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `4930b138`（已完整同步上游 `Ascend/msmodeling` `fc4a8e40`、`08470f82` `HBM_TB_S = 4 TiB/s` 及 `#802` QSA Indexer 无条件 TP 复制）。零全局 `@register_op_estimator(..., override=True)` 效率补丁。
+- **两项物理建模修复（消除 `Q38 P1` 反向偏差与 `P3` 零成本前缀命中）**：
+  1. **Prefill BF16 `_restore_pages` + `P3` 1536 混合块对齐与 Host-link 前缀加载**：
+     - 对齐 `08470f82` / `audit_486t.py`：Prefill `GenericBlockSparseAttention` 消费恢复后的 `2.0 B` BF16 页（Decode 仍直接读 MXFP8/MXFP4），且历史 `history = seq_len - q_len > 0` 时增加 `eff_qsa_layers` 层 `_restore_pages` HBM 读写开销。
+     - `P3 (128K, 90% 命中)` 对齐 `1536` 混合块边界（命中 `116,736`，物理新算 `14,336` tokens = `8192 + 6144`），并按 `device.py` 官方 `ATLAS_950_486T_96G` 主机链路（`112 GB/s × 0.8 = 89.6 GB/s`）计入 `QSA KV + Indexer + GDN state` 加载开销（`PREFIX_KV_LOAD` 桶）。吞吐分母仍按 `13,107 / 131,072` 核算保证请求率恒等。
+  2. **多卡 Prefill 量化 EP Dispatch 与 `50%` HCCS-AICore 通信-计算重叠**：
+     - 对 `num_dev > 1` Prefill 按 `(act_b + 2.0) / 4.0` 修正量化 Dispatch 字节率（C8 `1.03125 B` / C4 `0.53125 B` + BF16 Combine），并计入 `50%` 双流通信-计算重叠（`TENSOR_CAST_PREFILL_COMM_OVERLAP` 可配置）。
+     - `Q38_P1_c0` 由 `332.78 ms (-6.68%)` 修正至 **`275.97 ms (+12.53%)`**，全部 9/9 锚点均体现正向优化空间。
+- 32 核抓包离线脱敏摘要待回传（见 [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8)）；`replay_486t.py P/D --nostack` 已验证可执行。
 
 ---
 
@@ -26,20 +19,18 @@
 | 锚点 | 说明 | 拓扑 | q_len | seq_len | 并发 | 425T 实测 (ms) | ×1.30 折算 (ms) | 486T 原生极限 (ms) | 软件优化空间 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Q4_P1_c0 | Qwen4 P 8K chunk ctx=0 | TP1/DP1/EP1 | 8192 | 8192 | 1 | 405.0 | 311.54 | 207.54 | +50.11% |
-| Q4_P1_c8K | Qwen4 P 8K chunk ctx=8K | TP1/DP1/EP1 | 8192 | 16384 | 1 | 414.0 | 318.46 | 209.63 | +51.92% |
-| Q4_P2_avg | Qwen4 P 8K chunk ctx=60K | TP1/DP1/EP1 | 8192 | 69632 | 1 | 485.0 | 373.08 | 216.46 | +72.35% |
+| Q4_P1_c8K | Qwen4 P 8K chunk ctx=8K | TP1/DP1/EP1 | 8192 | 16384 | 1 | 414.0 | 318.46 | 209.73 | +51.84% |
+| Q4_P2_avg | Qwen4 P 8K chunk ctx=60K | TP1/DP1/EP1 | 8192 | 69632 | 1 | 485.0 | 373.08 | 217.08 | +71.86% |
 | Q4_D1_b102 | Qwen4 D1 b=102 MTP2 | TP1/DP1/EP1 | 3 | 16896 | 102 | 47.9 | 36.85 | 25.57 | +44.10% |
 | Q4_D2_b34 | Qwen4 D2 b=34 MTP2 | TP1/DP1/EP1 | 3 | 131584 | 34 | 29.7 | 22.85 | 19.49 | +17.23% |
-| Q38_P1_c0 | Qwen3.8 TP2/DP2/EP4 P c0 | TP2/DP2/EP4 | 8192 | 8192 | 2 | 403.7 | 310.54 | 332.78 | -6.68% |
-| Q38_P2_c115K | Qwen3.8 TP2/DP2/EP4 P c115K | TP2/DP2/EP4 | 8192 | 122880 | 2 | 475.0 | 365.38 | 351.08 | +4.07% |
+| Q38_P1_c0 | Qwen3.8 TP2/DP2/EP4 P c0 | TP2/DP2/EP4 | 8192 | 8192 | 2 | 403.7 | 310.54 | 275.97 | +12.53% |
+| Q38_P2_c115K | Qwen3.8 TP2/DP2/EP4 P c115K | TP2/DP2/EP4 | 8192 | 122880 | 2 | 475.0 | 365.38 | 294.96 | +23.88% |
 | Q38_D1_b80x2 | Qwen3.8 TP2/DP2/EP4 D1 b=160 | TP2/DP2/EP4 | 3 | 16896 | 160 | 47.4 | 36.46 | 30.8 | +18.39% |
 | Q38_D2_b39x2 | Qwen3.8 TP2/DP2/EP4 D2 b=78 | TP2/DP2/EP4 | 3 | 131584 | 78 | 36.03 | 27.72 | 26.63 | +4.08% |
 
 ---
 
-## 3. 逐算子 Roofline 下界审计（30 组，揭示真实优化空间）
-
-以下通过独立模块 [a5_qwen_calibration.py](patches/a5_qwen_calibration.py) 的 `a5_qwen_work` 计算单层理想计算/访存负载及 `425T 28C` / `486T 32C` 物理 Roofline 下界，并与 3 份 Profiling `op_statistic.csv` + `kernel_details.csv`（经核查 Q4 `attn_qkv`、`o_proj`、`gdn_in_proj_qkv`、`shared_expert` 实际运行在 `QuantBatchMatmulV3` FP8 内核下，故 `DenseLinear` 按 `FP8` 核算；Hybrid 平均层按 `0.25 QSA + 0.75 GDN + 1.0 SharedExpert` 权重折算）实测单层耗时对比：
+## 3. 逐算子 Roofline 下界审计（30 组，已同步 `HBM_TB_S = 4 TiB/s`）
 
 | 模型 | 工况 | 算子 | 精度 | 单层 GFLOP | 单层 Payload (MB) | 425T 实测 (us) | 425T Roof (us) | 425T Roof 达成率 | ×1.30 折算 (us) | 486T Roof (us) |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -74,18 +65,13 @@
 | Q38 | D/16384 | IndexScore | FP8 | 1.038 | 48.787 | 61.0 | 11.09 | 18.2% | 46.92 | 11.09 |
 | Q38 | D/16384 | HC | BF16_GP | 0.02 | 9.83 | 88.61 | 2.24 | 2.5% | 68.16 | 2.24 |
 
-### 核心审计结论（已同步 `08470f82`：`HBM_TB_S = 4 * 1024**4 / 1e12 ≈ 4.398 TB/s`）
-1. **矩阵乘法主路径已接近硬件极限，瓶颈在杂项算子未充分融合**：
-   - `Q4 P/16384` 与 `Q38 P/16384` 中，[`GMM1+GMM2`、`DenseLinear`] 的 `425T` Roofline 达成率分别为 **`65.0% / 69.6%`** 与 **`37.2% / 73.9%`**，说明 MatMul 计算效率已达到较高水准；
-   - 而 `GDN`（`7.6% / 11.2%`）、`IndexScore`（`8.1% / 9.2%`）、`QSA`（`22.6% / 27.8%`）与 `HC`（`4.5% / 6.4%`）实测耗时高出纯理论 Roofline **`3.6x ~ 22x`**，证明主要差距在于工程样机当前 kernel 碎片化、片上缓存复用和融合优化尚未完成。
-2. **修正 HBM 单位后全部达成率严格位于 `100%` 以内**：
-   - `08470f82` 将 `HBM_TB_S` 由十进制 `4.0 TB/s` 修正为设备真实二进制单位 `4 TiB/s`（`4 * 1024**4 / 1e12`）后，此前 `Q4 D/16384 GMM1+GMM2` 的 `107.3%` 回落至物理自洽的 **`97.6%`**（`102.16 us` Roofline vs `104.71 us` 实测），`Q4 D/131072` 为 **`85.7%`**，`Q38 D/16384` 为 **`77.5%`**。
+### 核心审计结论
+- 修正 `HBM_TB_S = 4 * 1024**4 / 1e12` 后，全部 30 组算子达成率严格位于 `100%` 以内：`Q4 D/16384 GMM1+GMM2` 由 `107.3%` 回落至 **`97.6%`**，`Q4 D/131072` 为 **`85.7%`**，`Q38 D/16384` 为 **`77.5%`**。
+- 核心软件优化空间集中在 `GDN`（`7.6%–17.5%`）、`IndexScore`（`8.1%–18.7%`）、`QSA`（`4.3%–27.8%`）与 `HC`（`1.0%–6.4%`）。
 
 ---
 
 ## 4. 同并发 5 点梯形积分 vs 中点校准核查
-
-为检验 Decode 上下文推进（`seq_len` 从 `16K -> 17K` 或 `128K -> 129K`）带来的线性/非线性波动，在 5 组典型定点并发上分别跑完 `0% / 25% / 50% / 75% / 100%` 步长积分：
 
 | 用例 | 全局并发 | 卡数 | eff_acc | 425T step (ms) | ×1.30 step (ms) | ×1.30 TPS/卡 | 486T 中点 (ms) | 486T 5 点均值 (ms) | 偏差 | 极限 TPOT (ms) | 极限 TPS/卡 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -95,27 +81,25 @@
 | Q38_C8_D2_b78_TP2DP2 | 78 | 4 | 2.247 | 36.03 | 27.72 | 1580.9 | 26.63 | 26.63 | +0.000% | 11.85 | 1645.4 |
 | Q38_C8_D2_b84_TP2DP2 | 84 | 4 | 2.247 | - | - | - | 26.88 | 26.88 | +0.000% | 11.96 | 1755.5 |
 
-5 组用例中点与 5 点梯形积分均值偏差全部为 **`+0.000%`**，说明以中点上下文评估 Decode 单步代表性极高。
-
 ---
 
 ## 5. Qwen4-35B-A3B 486T 32C 极限性能全表（TP1/DP1/EP1）
 
-### 5.1 Prefill（`chunk=8192`，含 `+1` MTP Prefill 层，M/D/1 队列模拟）
+### 5.1 Prefill（`chunk=8192`，含 BF16 `_restore_pages`、+1 MTP 层；P3 含 `1536` 块对齐与 Host-link 加载）
 
 | 配方 | 场景 | 权重 (GB) | 设备 TTFT (ms) | SLA (ms) | New TPS/卡 | Equiv TPS/卡 | 425T×1.30 TPS | Uniform QPS | Poisson QPS | Poisson New TPS | Poisson p99 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C8_std | P1 | 20.36 | 381.93 | 2000.0 | 42897.5 | 42897.5 | 26006.3 | 2.613 | 2.328 | 38137.6 | 5993.3 |
-| C8_std | P2 | 20.36 | 3180.41 | 15000.0 | 41212.4 | 41212.4 | 21957.9 | 0.314 | 0.275 | 36053.5 | 45394.2 |
-| C8_std | P3 | 20.36 | 333.78 | 7000.0 | 39268.4 | 392689.8 | - | 2.99 | 2.947 | 38621.1 | 11259.8 |
-| C8_prof | P1 | 21.29 | 417.17 | 2000.0 | 39273.9 | 39273.9 | 26006.3 | 2.392 | 2.103 | 34455.9 | 6046.6 |
-| C8_prof | P2 | 21.29 | 3462.32 | 15000.0 | 37856.7 | 37856.7 | 21957.9 | 0.288 | 0.249 | 32610.9 | 46169.7 |
-| C8_prof | P3 | 21.29 | 361.81 | 7000.0 | 36225.7 | 362262.7 | - | 2.758 | 2.699 | 35373.4 | 12205.5 |
-| C4_std | P1 | 20.36 | 358.3 | 2000.0 | 45726.9 | 45726.9 | - | 2.785 | 2.501 | 40976.8 | 5945.1 |
-| C4_std | P2 | 20.36 | 2991.34 | 15000.0 | 43817.2 | 43817.2 | - | 0.334 | 0.295 | 38729.4 | 45219.7 |
-| C4_std | P3 | 20.36 | 315.54 | 7000.0 | 41538.5 | 415391.5 | - | 3.163 | 3.129 | 41005.7 | 10777.6 |
+| C8_std | P1 | 20.36 | 382.04 | 2000.0 | 42886.1 | 42886.1 | 26006.3 | 2.612 | 2.327 | 38126.3 | 5993.5 |
+| C8_std | P2 | 20.36 | 3190.27 | 15000.0 | 41084.9 | 41084.9 | 21957.9 | 0.313 | 0.274 | 35922.2 | 45382.8 |
+| C8_std | P3 | 20.36 | 383.22 | 7000.0 | 34202.4 | 342029.2 | - | 2.604 | 2.536 | 33238.5 | 12600.0 |
+| C8_prof | P1 | 21.29 | 417.27 | 2000.0 | 39264.3 | 39264.3 | 26006.3 | 2.392 | 2.102 | 34446.1 | 6046.7 |
+| C8_prof | P2 | 21.29 | 3472.19 | 15000.0 | 37749.1 | 37749.1 | 21957.9 | 0.287 | 0.248 | 32500.7 | 46227.5 |
+| C8_prof | P3 | 21.29 | 413.96 | 7000.0 | 31662.8 | 316633.2 | - | 2.411 | 2.334 | 30587.3 | 13071.2 |
+| C4_std | P1 | 20.36 | 358.39 | 2000.0 | 45715.7 | 45715.7 | - | 2.785 | 2.5 | 40965.4 | 5945.5 |
+| C4_std | P2 | 20.36 | 2999.64 | 15000.0 | 43696.0 | 43696.0 | - | 0.333 | 0.295 | 38604.9 | 45223.8 |
+| C4_std | P3 | 20.36 | 355.23 | 7000.0 | 36897.2 | 368977.2 | - | 2.809 | 2.753 | 36086.3 | 11983.4 |
 
-### 5.2 Decode（`TPOT < 20 ms`，区分 `cap128` / `kv_limit` @0.90·0.95 / `compute_20ms_limit`）
+### 5.2 Decode（`TPOT < 20 ms`）
 
 | 配方 | 场景 | 档位 | Mem Util | 模式 | eff_acc | 并发 b | KV Blocks | Block Size | Step (ms) | TPOT (ms) | 极限 TPS/卡 | ×1.30 TPS/卡 |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -212,12 +196,30 @@
 
 ---
 
-## 6. Qwen3.8-Flash-Next 4 卡全拓扑极限扫描（`TP1/DP4`, `TP2/DP2`, `TP4/DP1`）
+## 6. Qwen3.8-Flash-Next 4 卡全拓扑极限扫描
 
-### 6.1 Prefill 全拓扑（已在 [A5-C8-C4-Calibration/README.md](README.md) 列明对比，`TP1/DP4/EP4` 在所有场景均为最优吞吐拓扑）
+### 6.1 Prefill 全拓扑（含量化 EP Dispatch + `50%` 通信-计算重叠 + BF16 `_restore_pages`）
 
-- `C8_std` (`TP1/DP4/EP4`)：P1 `892.31 ms` (`18,361.4 / card`)，P2 `7,290.39 ms` (`17,978.7 / card`)，P3 `748.32 ms` (`17,515.1 new / 175,154.0 equiv / card`)。
-- `C4_std` (`TP1/DP4/EP4`)：P1 `832.70 ms` (`19,675.8 / card`)，P2 `6,813.51 ms` (`19,237.1 / card`)，P3 `700.82 ms` (`18,702.5 new / 187,027.4 equiv / card`)。
+| 配方 | 拓扑 | 场景 | 设备 TTFT (ms) | New TPS/卡 | Equiv TPS/卡 | 4 卡总 TPS | 425T×1.30 参考/卡 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| C8_std | TP1/DP4/EP4 | P1 | 767.91 | 21335.9 | 21335.9 | 85343.8 | - |
+| C8_std | TP1/DP4/EP4 | P2 | 6305.89 | 20785.6 | 20785.6 | 83142.6 | - |
+| C8_std | TP1/DP4/EP4 | P3 | 730.5 | 17942.5 | 179428.0 | 71770.1 | - |
+| C8_std | TP2/DP2/EP4 | P1 | 554.17 | 14782.4 | 14782.4 | 59129.4 | 13190.0 |
+| C8_std | TP2/DP2/EP4 | P2 | 4584.34 | 14295.6 | 14295.6 | 57182.4 | 11210.1 |
+| C8_std | TP2/DP2/EP4 | P3 | 532.27 | 12312.4 | 123125.5 | 49249.4 | - |
+| C8_std | TP4/DP1/EP4 | P1 | 399.05 | 10264.5 | 10264.5 | 41057.9 | - |
+| C8_std | TP4/DP1/EP4 | P2 | 3340.1 | 9810.5 | 9810.5 | 39241.9 | - |
+| C8_std | TP4/DP1/EP4 | P3 | 396.11 | 8272.4 | 82725.1 | 33089.5 | - |
+| C4_std | TP1/DP4/EP4 | P1 | 695.75 | 23548.7 | 23548.7 | 94194.6 | - |
+| C4_std | TP1/DP4/EP4 | P2 | 5726.91 | 22887.0 | 22887.0 | 91548.1 | - |
+| C4_std | TP1/DP4/EP4 | P3 | 658.21 | 19913.1 | 199134.0 | 79652.4 | - |
+| C4_std | TP2/DP2/EP4 | P1 | 518.9 | 15787.4 | 15787.4 | 63149.5 | - |
+| C4_std | TP2/DP2/EP4 | P2 | 4301.25 | 15236.5 | 15236.5 | 60946.1 | - |
+| C4_std | TP2/DP2/EP4 | P3 | 497.2 | 13180.8 | 131810.3 | 52723.3 | - |
+| C4_std | TP4/DP1/EP4 | P1 | 382.75 | 10701.5 | 10701.5 | 42805.9 | - |
+| C4_std | TP4/DP1/EP4 | P2 | 3208.87 | 10211.7 | 10211.7 | 40846.8 | - |
+| C4_std | TP4/DP1/EP4 | P3 | 377.82 | 8672.8 | 86729.7 | 34691.4 | - |
 
 ### 6.2 Decode 全拓扑对照（`MTP2_real` 与 `MTP3_ref (eff_acc=3.1)`）
 
@@ -288,153 +290,149 @@
 
 ## 7. P/D 分离配比寻优与极限态算子分桶拆解
 
-### 7.1 P/D 联合配比核心结果（修正 `cont_max_out_tps_card`，补齐 `P3+D2 (90% 命中)` 与 Qwen3.8 同拓扑 `TP2/DP2`）
-
-> 所有行均经程序强校验通过：**连续上限 (`cont_max_out_tps_card = lout / (new_in_len / p_in_tps_card + lout / d_out_tps_card)`) ≥ 最优整数配比 (`opt_out_tps_card`) ≥ `1P:1D` (`p1d1_out_tps_card`)**。完整 153 行见 [data/joint_pd_summary.csv](data/joint_pd_summary.csv)。
+### 7.1 P/D 联合配比核心结果（全部 153 行见 [data/joint_pd_summary.csv](data/joint_pd_summary.csv)）
 
 | 模型 | 配方 | 负载 | D 档位 | 拓扑模式 | P / D 拓扑 | D 模式 | 1P1D 新算输入/卡 | 1P1D 输出/卡 | 最优整数比 | 最优输出/卡 | 连续上限输出/卡 | 连续上限 QPS/卡 |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
-| Qwen4 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21448.8 | 1340.5 | 9P:2D | 2193.6 | 2195.4 | 2.1439 |
-| Qwen4 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21448.8 | 1340.5 | 6P:1D | 2298.1 | 2298.7 | 2.2448 |
-| Qwen4 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20606.2 | 161.0 | 25P:2D | 298.1 | 298.7 | 0.2917 |
-| Qwen4 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20606.2 | 161.0 | 33P:1D | 312.5 | 312.7 | 0.3053 |
-| Qwen4 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 19634.2 | 1533.9 | 4P:3D | 1753.1 | 1759.9 | 1.7187 |
-| Qwen4 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 19634.2 | 1533.9 | 7P:2D | 2386.1 | 2390.5 | 2.3345 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9180.7 | 573.8 | 5P:1D | 942.9 | 954.1 | 0.9317 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9180.7 | 573.8 | 6P:1D | 983.6 | 985.1 | 0.962 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9180.7 | 573.8 | 5P:1D | 956.3 | 969.3 | 0.9466 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9180.7 | 573.8 | 6P:1D | 983.6 | 999.8 | 0.9764 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8989.4 | 70.2 | 14P:1D | 131.1 | 131.2 | 0.1281 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8989.4 | 70.2 | 33P:1D | 136.3 | 136.4 | 0.1332 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8989.4 | 70.2 | 18P:1D | 133.1 | 133.1 | 0.13 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8989.4 | 70.2 | 35P:1D | 136.6 | 137.2 | 0.134 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8757.5 | 684.2 | 16P:11D | 810.9 | 811.7 | 0.7927 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8757.5 | 684.2 | 24P:7D | 1059.4 | 1059.5 | 1.0346 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8757.5 | 684.2 | 13P:7D | 889.5 | 889.7 | 0.8689 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8757.5 | 684.2 | 17P:4D | 1107.7 | 1109.0 | 1.083 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6134.3 | 383.4 | 5P:1D | 639.0 | 650.5 | 0.6353 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6134.3 | 383.4 | 6P:1D | 641.9 | 655.0 | 0.6397 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6134.3 | 383.4 | 6P:1D | 657.2 | 657.7 | 0.6423 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6134.3 | 383.4 | 6P:1D | 657.2 | 665.3 | 0.6497 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5971.6 | 46.7 | 18P:1D | 88.4 | 88.6 | 0.0865 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5971.6 | 46.7 | 33P:1D | 90.6 | 90.6 | 0.0885 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5971.6 | 46.7 | 23P:1D | 89.4 | 89.5 | 0.0874 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5971.6 | 46.7 | 35P:1D | 90.7 | 91.1 | 0.089 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5753.1 | 449.5 | 23P:12D | 590.7 | 594.5 | 0.5806 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5753.1 | 449.5 | 24P:7D | 695.9 | 696.9 | 0.6806 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5753.1 | 449.5 | 17P:7D | 636.7 | 636.9 | 0.6219 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5753.1 | 449.5 | 17P:4D | 727.7 | 728.4 | 0.7114 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6134.3 | 383.4 | 7P:1D | 670.9 | 675.3 | 0.6594 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6134.3 | 383.4 | 9P:1D | 690.1 | 690.7 | 0.6745 |
-| Qwen3.8 | C8_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6134.3 | 383.4 | 8P:1D | 681.6 | 682.9 | 0.6668 |
-| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6134.3 | 383.4 | 10P:1D | 697.1 | 697.9 | 0.6815 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5971.6 | 46.7 | 21P:1D | 89.1 | 89.1 | 0.087 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5971.6 | 46.7 | 35P:1D | 90.7 | 91.5 | 0.0893 |
-| Qwen3.8 | C8_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5971.6 | 46.7 | 27P:1D | 90.0 | 90.0 | 0.0879 |
-| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5971.6 | 46.7 | 35P:1D | 90.7 | 91.8 | 0.0897 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5753.1 | 449.5 | 20P:9D | 619.2 | 619.7 | 0.6052 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5753.1 | 449.5 | 26P:5D | 753.9 | 754.4 | 0.7367 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5753.1 | 449.5 | 17P:6D | 663.5 | 664.2 | 0.6486 |
-| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5753.1 | 449.5 | 13P:2D | 779.1 | 779.2 | 0.7609 |
-| Qwen4 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 22863.5 | 1429.0 | 9P:2D | 2328.3 | 2336.5 | 2.2817 |
-| Qwen4 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 22863.5 | 1429.0 | 5P:1D | 2381.6 | 2400.1 | 2.3439 |
-| Qwen4 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21908.6 | 171.2 | 17P:1D | 323.3 | 323.4 | 0.3158 |
-| Qwen4 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21908.6 | 171.2 | 30P:1D | 331.3 | 331.3 | 0.3235 |
-| Qwen4 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20769.2 | 1622.6 | 9P:5D | 2086.2 | 2086.3 | 2.0374 |
-| Qwen4 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20769.2 | 1622.6 | 19P:6D | 2466.4 | 2467.4 | 2.4096 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9837.9 | 614.9 | 5P:1D | 1024.8 | 1037.4 | 1.0131 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9837.9 | 614.9 | 5P:1D | 1024.8 | 1046.7 | 1.0222 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9837.9 | 614.9 | 6P:1D | 1027.5 | 1050.2 | 1.0256 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9837.9 | 614.9 | 6P:1D | 1054.1 | 1063.2 | 1.0383 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9618.5 | 75.1 | 21P:1D | 143.5 | 143.6 | 0.1402 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9618.5 | 75.1 | 31P:1D | 145.6 | 145.7 | 0.1423 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9618.5 | 75.1 | 25P:1D | 144.5 | 144.7 | 0.1413 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9618.5 | 75.1 | 35P:1D | 146.1 | 146.5 | 0.1431 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9351.2 | 730.6 | 11P:5D | 1002.8 | 1004.0 | 0.9805 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9351.2 | 730.6 | 23P:7D | 1120.2 | 1120.4 | 1.0941 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9351.2 | 730.6 | 8P:3D | 1060.7 | 1062.1 | 1.0372 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9351.2 | 730.6 | 4P:1D | 1168.9 | 1170.7 | 1.1432 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6412.1 | 400.8 | 5P:1D | 667.9 | 680.7 | 0.6647 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6412.1 | 400.8 | 5P:1D | 667.9 | 680.7 | 0.6647 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6412.1 | 400.8 | 6P:1D | 687.0 | 691.8 | 0.6756 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6412.1 | 400.8 | 6P:1D | 687.0 | 691.8 | 0.6756 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6234.6 | 48.7 | 25P:1D | 93.7 | 93.8 | 0.0916 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6234.6 | 48.7 | 31P:1D | 94.4 | 94.5 | 0.0922 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6234.6 | 48.7 | 30P:1D | 94.3 | 94.4 | 0.0921 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6234.6 | 48.7 | 35P:1D | 94.7 | 95.0 | 0.0928 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5990.8 | 468.0 | 8P:3D | 680.8 | 683.0 | 0.667 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 5990.8 | 468.0 | 10P:3D | 718.1 | 719.6 | 0.7027 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5990.8 | 468.0 | 16P:5D | 713.2 | 713.6 | 0.6969 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 5990.8 | 468.0 | 29P:7D | 749.8 | 753.2 | 0.7356 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6412.1 | 400.8 | 8P:1D | 712.5 | 715.1 | 0.6983 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6412.1 | 400.8 | 8P:1D | 712.5 | 719.5 | 0.7027 |
-| Qwen3.8 | C4_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6412.1 | 400.8 | 9P:1D | 719.2 | 721.2 | 0.7043 |
-| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6412.1 | 400.8 | 9P:1D | 721.4 | 727.3 | 0.7102 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6234.6 | 48.7 | 32P:1D | 94.5 | 94.5 | 0.0923 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6234.6 | 48.7 | 35P:1D | 94.7 | 95.5 | 0.0932 |
-| Qwen3.8 | C4_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6234.6 | 48.7 | 35P:1D | 94.7 | 95.0 | 0.0928 |
-| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6234.6 | 48.7 | 35P:1D | 94.7 | 95.8 | 0.0936 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5990.8 | 468.0 | 24P:7D | 724.6 | 724.7 | 0.7077 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 5990.8 | 468.0 | 5P:1D | 780.1 | 783.4 | 0.7651 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5990.8 | 468.0 | 29P:7D | 754.1 | 754.5 | 0.7368 |
-| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 5990.8 | 468.0 | 25P:4D | 807.0 | 807.7 | 0.7887 |
+| Qwen4 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21443.0 | 1340.2 | 9P:2D | 2193.0 | 2194.9 | 2.1435 |
+| Qwen4 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21443.0 | 1340.2 | 6P:1D | 2297.5 | 2298.1 | 2.2443 |
+| Qwen4 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20542.5 | 160.5 | 25P:2D | 297.2 | 297.8 | 0.2908 |
+| Qwen4 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 20542.5 | 160.5 | 33P:1D | 311.5 | 311.7 | 0.3044 |
+| Qwen4 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 17101.2 | 1336.1 | 17P:11D | 1621.7 | 1622.1 | 1.5841 |
+| Qwen4 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 17101.2 | 1336.1 | 4P:1D | 2137.7 | 2143.1 | 2.0929 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 10668.0 | 666.7 | 4P:1D | 1066.8 | 1079.1 | 1.0538 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 10668.0 | 666.7 | 5P:1D | 1111.2 | 1119.0 | 1.0928 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 10668.0 | 666.7 | 9P:2D | 1091.0 | 1098.6 | 1.0729 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 10668.0 | 666.7 | 5P:1D | 1111.2 | 1138.1 | 1.1114 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 10392.8 | 81.2 | 12P:1D | 149.9 | 150.2 | 0.1466 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 10392.8 | 81.2 | 28P:1D | 156.8 | 157.0 | 0.1533 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 10392.8 | 81.2 | 31P:2D | 152.5 | 152.6 | 0.1491 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 10392.8 | 81.2 | 35P:1D | 157.9 | 158.0 | 0.1543 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8971.2 | 700.9 | 17P:12D | 821.7 | 823.3 | 0.804 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 8971.2 | 700.9 | 10P:3D | 1078.3 | 1079.4 | 1.0541 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8971.2 | 700.9 | 20P:11D | 902.5 | 903.7 | 0.8825 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 8971.2 | 700.9 | 25P:6D | 1130.5 | 1130.8 | 1.1043 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7391.2 | 461.9 | 9P:2D | 755.9 | 760.2 | 0.7424 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7391.2 | 461.9 | 9P:2D | 755.9 | 766.3 | 0.7484 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7391.2 | 461.9 | 5P:1D | 769.9 | 770.0 | 0.752 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7391.2 | 461.9 | 5P:1D | 769.9 | 780.5 | 0.7622 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7147.8 | 55.8 | 31P:2D | 104.9 | 105.0 | 0.1025 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7147.8 | 55.8 | 27P:1D | 107.7 | 107.8 | 0.1053 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7147.8 | 55.8 | 19P:1D | 106.1 | 106.3 | 0.1038 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7147.8 | 55.8 | 34P:1D | 108.5 | 108.5 | 0.106 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6156.2 | 481.0 | 20P:11D | 620.6 | 621.4 | 0.6069 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6156.2 | 481.0 | 16P:5D | 732.9 | 734.2 | 0.717 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6156.2 | 481.0 | 25P:11D | 667.5 | 667.8 | 0.6522 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6156.2 | 481.0 | 4P:1D | 768.1 | 769.3 | 0.7512 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7391.2 | 461.9 | 6P:1D | 791.9 | 794.2 | 0.7756 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7391.2 | 461.9 | 7P:1D | 808.4 | 815.6 | 0.7965 |
+| Qwen3.8 | C8_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7391.2 | 461.9 | 6P:1D | 791.9 | 804.7 | 0.7859 |
+| Qwen3.8 | C8_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7391.2 | 461.9 | 8P:1D | 821.2 | 825.7 | 0.8063 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7147.8 | 55.8 | 17P:1D | 105.5 | 105.8 | 0.1033 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7147.8 | 55.8 | 35P:1D | 108.6 | 109.1 | 0.1065 |
+| Qwen3.8 | C8_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7147.8 | 55.8 | 22P:1D | 106.8 | 107.0 | 0.1045 |
+| Qwen3.8 | C8_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7147.8 | 55.8 | 35P:1D | 108.6 | 109.6 | 0.107 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6156.2 | 481.0 | 23P:11D | 645.5 | 649.0 | 0.6338 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6156.2 | 481.0 | 29P:6D | 797.0 | 798.3 | 0.7796 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6156.2 | 481.0 | 21P:8D | 696.6 | 698.0 | 0.6816 |
+| Qwen3.8 | C8_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6156.2 | 481.0 | 6P:1D | 824.5 | 826.1 | 0.8067 |
+| Qwen4 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 22857.8 | 1428.6 | 9P:2D | 2328.3 | 2336.0 | 2.2813 |
+| Qwen4 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 22857.8 | 1428.6 | 5P:1D | 2381.0 | 2399.6 | 2.3434 |
+| Qwen4 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21848.0 | 170.7 | 17P:1D | 322.4 | 322.5 | 0.315 |
+| Qwen4 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 21848.0 | 170.7 | 30P:1D | 330.4 | 330.4 | 0.3227 |
+| Qwen4 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 18448.6 | 1441.3 | 2P:1D | 1921.8 | 1930.2 | 1.8849 |
+| Qwen4 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP1/EP1 / D:TP1/DP1/EP1 | MTP2_real | 18448.6 | 1441.3 | 25P:7D | 2251.8 | 2252.0 | 2.1992 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 11774.4 | 735.9 | 9P:2D | 1204.2 | 1204.5 | 1.1763 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 11774.4 | 735.9 | 9P:2D | 1204.2 | 1217.1 | 1.1886 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 11774.4 | 735.9 | 9P:2D | 1204.2 | 1221.8 | 1.1931 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 11774.4 | 735.9 | 5P:1D | 1226.5 | 1239.4 | 1.2104 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 11443.5 | 89.4 | 18P:1D | 168.9 | 169.4 | 0.1654 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 11443.5 | 89.4 | 26P:1D | 172.2 | 172.4 | 0.1683 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 11443.5 | 89.4 | 21P:1D | 170.7 | 170.9 | 0.1669 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 11443.5 | 89.4 | 32P:1D | 173.4 | 173.5 | 0.1695 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9956.5 | 777.9 | 23P:11D | 1038.2 | 1047.8 | 1.0232 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP2_real | 9956.5 | 777.9 | 3P:1D | 1166.8 | 1175.2 | 1.1476 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9956.5 | 777.9 | 5P:2D | 1111.2 | 1111.2 | 1.0852 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP1/DP4/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 9956.5 | 777.9 | 15P:4D | 1228.2 | 1230.6 | 1.2017 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7893.7 | 493.4 | 9P:2D | 807.3 | 809.7 | 0.7908 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7893.7 | 493.4 | 9P:2D | 807.3 | 809.7 | 0.7908 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7893.7 | 493.4 | 5P:1D | 822.3 | 825.6 | 0.8062 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7893.7 | 493.4 | 5P:1D | 822.3 | 825.6 | 0.8062 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7618.2 | 59.5 | 21P:1D | 113.6 | 113.7 | 0.111 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 7618.2 | 59.5 | 26P:1D | 114.6 | 114.6 | 0.112 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7618.2 | 59.5 | 25P:1D | 114.5 | 114.5 | 0.1118 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 7618.2 | 59.5 | 32P:1D | 115.4 | 115.5 | 0.1128 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6590.4 | 514.9 | 22P:9D | 730.8 | 731.6 | 0.7144 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP2_real | 6590.4 | 514.9 | 3P:1D | 772.3 | 773.7 | 0.7556 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6590.4 | 514.9 | 26P:9D | 765.0 | 766.8 | 0.7488 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | homogeneous | P:TP2/DP2/EP4 / D:TP2/DP2/EP4 | MTP3_ref | 6590.4 | 514.9 | 15P:4D | 811.8 | 812.7 | 0.7937 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7893.7 | 493.4 | 6P:1D | 845.8 | 858.9 | 0.8388 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7893.7 | 493.4 | 7P:1D | 863.4 | 865.3 | 0.845 |
+| Qwen3.8 | C4_std | 16K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7893.7 | 493.4 | 7P:1D | 863.4 | 867.7 | 0.8473 |
+| Qwen3.8 | C4_std | 16K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7893.7 | 493.4 | 8P:1D | 872.2 | 876.5 | 0.856 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7618.2 | 59.5 | 26P:1D | 114.6 | 114.8 | 0.1121 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 7618.2 | 59.5 | 35P:1D | 115.7 | 116.2 | 0.1134 |
+| Qwen3.8 | C4_std | 128K+1K | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7618.2 | 59.5 | 32P:1D | 115.4 | 115.5 | 0.1128 |
+| Qwen3.8 | C4_std | 128K+1K | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 7618.2 | 59.5 | 35P:1D | 115.7 | 116.7 | 0.1139 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6590.4 | 514.9 | 25P:8D | 777.9 | 779.6 | 0.7613 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP2_real | 6590.4 | 514.9 | 14P:3D | 847.7 | 848.0 | 0.8281 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | kv_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6590.4 | 514.9 | 15P:4D | 813.0 | 814.2 | 0.7951 |
+| Qwen3.8 | C4_std | 128K+1K(hit90%) | compute_20ms_limit | mixed | P:TP2/DP2/EP4 / D:TP1/DP4/EP4 | MTP3_ref | 6590.4 | 514.9 | 17P:3D | 875.3 | 876.5 | 0.8559 |
 
 ### 7.2 极限态主要算子耗时分桶（Top-5）
 
 | 模型 | 配方 | 场景 | 拓扑/并发 | 总耗时 (ms) | Top-5 算子分桶占比 |
 | --- | --- | --- | --- | ---: | --- |
-| Qwen4 | C8_std | P1 | TP1/DP1/EP1 | 381.93 | LINEAR=30.78%, OTHER=15.59%, HC=13.88%, MOE_GMM=11.43%, MOE_ROUTE_Q=9.38% |
-| Qwen4 | C8_std | P2 | TP1/DP1/EP1 | 3180.41 | LINEAR=29.57%, OTHER=14.98%, HC=13.34%, MOE_GMM=10.98%, MOE_ROUTE_Q=9.01% |
-| Qwen4 | C8_std | P3 | TP1/DP1/EP1 | 333.78 | LINEAR=28.59%, OTHER=14.55%, HC=12.75%, MOE_GMM=10.51%, MOE_ROUTE_Q=8.67% |
+| Qwen4 | C8_std | P1 | TP1/DP1/EP1 | 382.04 | LINEAR=30.77%, OTHER=15.59%, HC=13.88%, MOE_GMM=11.43%, MOE_ROUTE_Q=9.38% |
+| Qwen4 | C8_std | P2 | TP1/DP1/EP1 | 3190.27 | LINEAR=29.48%, OTHER=14.93%, HC=13.29%, MOE_GMM=10.95%, MOE_ROUTE_Q=8.98% |
+| Qwen4 | C8_std | P3 | TP1/DP1/EP1 | 383.22 | LINEAR=27.07%, OTHER=13.75%, HC=12.13%, MOE_GMM=10.0%, MOE_ROUTE_Q=8.22% |
+| Qwen4 | C4_std | P1 | TP1/DP1/EP1 | 358.39 | LINEAR=32.06%, OTHER=16.62%, HC=14.79%, GDN_CHUNK=9.75%, MOE_ROUTE_Q=9.45% |
+| Qwen4 | C4_std | P2 | TP1/DP1/EP1 | 2999.64 | LINEAR=30.64%, OTHER=15.88%, HC=14.14%, GDN_CHUNK=9.32%, MOE_ROUTE_Q=9.03% |
+| Qwen4 | C4_std | P3 | TP1/DP1/EP1 | 355.23 | LINEAR=28.55%, OTHER=14.83%, HC=13.08%, GDN_CHUNK=8.71%, MOE_ROUTE_Q=8.39% |
+| Qwen3.8 | C8_std | P1 | TP1/DP4/EP4 | 767.91 | LINEAR=29.87%, MOE_GMM=13.26%, OTHER=12.52%, HC=10.26%, COMM_EP=9.89% |
+| Qwen3.8 | C8_std | P2 | TP1/DP4/EP4 | 6305.89 | LINEAR=29.1%, MOE_GMM=12.92%, OTHER=12.2%, HC=10.0%, COMM_EP=9.64% |
+| Qwen3.8 | C8_std | P3 | TP1/DP4/EP4 | 730.5 | LINEAR=27.62%, MOE_GMM=12.22%, OTHER=11.61%, HC=9.46%, COMM_EP=9.11% |
+| Qwen3.8 | C8_std | P1 | TP2/DP2/EP4 | 554.17 | LINEAR=28.11%, HC=14.22%, OTHER=13.57%, MOE_GMM=9.3%, COMM_TP=9.14% |
+| Qwen3.8 | C8_std | P2 | TP2/DP2/EP4 | 4584.34 | LINEAR=27.19%, HC=13.76%, OTHER=13.12%, MOE_GMM=8.99%, COMM_TP=8.83% |
+| Qwen3.8 | C8_std | P3 | TP2/DP2/EP4 | 532.27 | LINEAR=25.8%, HC=12.98%, OTHER=12.49%, MOE_GMM=8.5%, COMM_TP=8.35% |
+| Qwen3.8 | C4_std | P1 | TP1/DP4/EP4 | 695.75 | LINEAR=32.25%, OTHER=13.82%, HC=11.33%, COMM_EP=9.12%, GDN_CHUNK=8.8% |
+| Qwen3.8 | C4_std | P2 | TP1/DP4/EP4 | 5726.91 | LINEAR=31.35%, OTHER=13.43%, HC=11.01%, COMM_EP=8.86%, GDN_CHUNK=8.56% |
+| Qwen3.8 | C4_std | P3 | TP1/DP4/EP4 | 658.21 | LINEAR=29.99%, OTHER=12.89%, HC=10.49%, COMM_EP=8.45%, GDN_CHUNK=8.21% |
+| Qwen3.8 | C4_std | P1 | TP2/DP2/EP4 | 518.9 | LINEAR=29.62%, HC=15.19%, OTHER=14.49%, COMM_TP=9.76%, MOE_ROUTE_Q=6.68% |
+| Qwen3.8 | C4_std | P2 | TP2/DP2/EP4 | 4301.25 | LINEAR=28.58%, HC=14.66%, OTHER=13.99%, COMM_TP=9.42%, MOE_ROUTE_Q=6.45% |
+| Qwen3.8 | C4_std | P3 | TP2/DP2/EP4 | 497.2 | LINEAR=27.25%, HC=13.89%, OTHER=13.37%, COMM_TP=8.94%, QSA_IDX=6.38% |
 | Qwen4 | C8_std | D1 | TP1/DP1/EP1 (b=128) | 28.27 | LINEAR=27.76%, MOE_GMM=20.49%, GDN_REC=17.11%, OTHER=14.95%, HC=5.77% |
 | Qwen4 | C8_std | D2 | TP1/DP1/EP1 (b=35) | 19.76 | MOE_GMM=28.34%, LINEAR=26.63%, OTHER=15.53%, GDN_REC=7.24%, QSA_IDX=6.82% |
-| Qwen4 | C4_std | P1 | TP1/DP1/EP1 | 358.3 | LINEAR=32.07%, OTHER=16.62%, HC=14.8%, GDN_CHUNK=9.75%, MOE_ROUTE_Q=9.45% |
-| Qwen4 | C4_std | P2 | TP1/DP1/EP1 | 2991.34 | LINEAR=30.73%, OTHER=15.93%, HC=14.18%, GDN_CHUNK=9.35%, MOE_ROUTE_Q=9.06% |
-| Qwen4 | C4_std | P3 | TP1/DP1/EP1 | 315.54 | LINEAR=29.58%, OTHER=15.39%, HC=13.48%, GDN_CHUNK=9.04%, MOE_ROUTE_Q=8.67% |
 | Qwen4 | C4_std | D1 | TP1/DP1/EP1 (b=128) | 27.96 | LINEAR=27.85%, MOE_GMM=20.52%, GDN_REC=17.29%, OTHER=15.11%, HC=5.84% |
 | Qwen4 | C4_std | D2 | TP1/DP1/EP1 (b=61) | 23.76 | LINEAR=24.44%, MOE_GMM=23.69%, OTHER=14.28%, GDN_REC=10.03%, QSA_IDX=9.56% |
-| Qwen3.8 | C8_std | P1 | TP1/DP4/EP4 | 892.31 | LINEAR=25.7%, COMM_EP=22.47%, MOE_GMM=11.41%, OTHER=10.78%, HC=8.83% |
-| Qwen3.8 | C8_std | P2 | TP1/DP4/EP4 | 7290.39 | LINEAR=25.17%, COMM_EP=22.0%, MOE_GMM=11.18%, OTHER=10.55%, HC=8.65% |
-| Qwen3.8 | C8_std | P3 | TP1/DP4/EP4 | 748.32 | LINEAR=24.75%, COMM_EP=21.5%, MOE_GMM=10.92%, OTHER=10.43%, HC=8.45% |
 | Qwen3.8 | C8_std | D1 | TP1/DP4/EP4 (b=324) | 34.55 | LINEAR=26.2%, MOE_GMM=16.15%, GDN_REC=15.97%, OTHER=13.14%, COMM_EP=12.03% |
 | Qwen3.8 | C8_std | D2 | TP1/DP4/EP4 (b=84) | 23.65 | LINEAR=28.89%, MOE_GMM=22.69%, OTHER=14.49%, COMM_EP=8.88%, GDN_REC=6.61% |
-| Qwen3.8 | C8_std | P1 | TP2/DP2/EP4 | 667.72 | LINEAR=23.33%, COMM_EP=15.19%, COMM_TP=15.16%, HC=11.8%, OTHER=11.26% |
-| Qwen3.8 | C8_std | P2 | TP2/DP2/EP4 | 5487.26 | LINEAR=22.71%, COMM_EP=14.79%, COMM_TP=14.76%, HC=11.49%, OTHER=10.96% |
-| Qwen3.8 | C8_std | P3 | TP2/DP2/EP4 | 569.57 | LINEAR=22.17%, COMM_EP=14.36%, COMM_TP=14.31%, HC=11.1%, OTHER=10.93% |
 | Qwen3.8 | C8_std | D1 | TP2/DP2/EP4 (b=308) | 43.3 | LINEAR=22.49%, COMM_TP=14.13%, MOE_GMM=12.87%, OTHER=12.18%, GDN_REC=12.13% |
 | Qwen3.8 | C8_std | D2 | TP2/DP2/EP4 (b=84) | 26.88 | LINEAR=22.19%, MOE_GMM=19.97%, OTHER=13.56%, COMM_TP=9.85%, COMM_EP=7.81% |
-| Qwen3.8 | C4_std | P1 | TP1/DP4/EP4 | 832.7 | LINEAR=26.95%, COMM_EP=24.08%, OTHER=11.55%, HC=9.47%, GDN_CHUNK=7.36% |
-| Qwen3.8 | C4_std | P2 | TP1/DP4/EP4 | 6813.51 | LINEAR=26.35%, COMM_EP=23.54%, OTHER=11.29%, HC=9.25%, GDN_CHUNK=7.2% |
-| Qwen3.8 | C4_std | P3 | TP1/DP4/EP4 | 700.82 | LINEAR=25.86%, COMM_EP=22.95%, OTHER=11.13%, HC=9.02%, GDN_CHUNK=7.1% |
 | Qwen3.8 | C4_std | D1 | TP1/DP4/EP4 (b=464) | 42.2 | LINEAR=25.56%, GDN_REC=18.54%, MOE_GMM=13.31%, COMM_EP=12.94%, OTHER=12.3% |
 | Qwen3.8 | C4_std | D2 | TP1/DP4/EP4 (b=164) | 28.71 | LINEAR=24.61%, MOE_GMM=18.8%, OTHER=13.23%, GDN_REC=10.04%, COMM_EP=9.71% |
-| Qwen3.8 | C4_std | P1 | TP2/DP2/EP4 | 638.79 | LINEAR=24.06%, COMM_EP=15.88%, COMM_TP=15.85%, HC=12.34%, OTHER=11.77% |
-| Qwen3.8 | C4_std | P2 | TP2/DP2/EP4 | 5255.8 | LINEAR=23.39%, COMM_EP=15.44%, COMM_TP=15.41%, HC=12.0%, OTHER=11.45% |
-| Qwen3.8 | C4_std | P3 | TP2/DP2/EP4 | 546.97 | LINEAR=22.77%, COMM_EP=14.95%, COMM_TP=14.9%, HC=11.56%, OTHER=11.38% |
 | Qwen3.8 | C4_std | D2 | TP2/DP2/EP4 (b=156) | 34.69 | LINEAR=20.28%, MOE_GMM=15.56%, OTHER=12.02%, COMM_TP=10.85%, QSA_IDX=9.68% |
 
 ---
 
-## 8. 服务同口径回放与实测差距交叉验证（回应 [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7)）
-
-为避免将“纯设备上限（`ATLAS_950_486T_96G`）”与“工程压测服务表现（`425T 28C`）”混淆，新增 [data/service_aligned_replay.csv](data/service_aligned_replay.csv) 对 **Qwen4 单卡 (`TP1/DP1/EP1`)** 与 **Qwen3.8 四卡同拓扑 (`TP2/DP2/EP4`)** 的 `P1/P2/P3/D1/D2` 同口径分列三种视角（含 M/D/1 泊松服务排队均值与 `p99`、真实驻留并发 `resident_conc` 与单 DP 批量 `b_per_dp`）：
+## 8. 服务同口径回放对照（Qwen4 TP1 & Qwen3.8 TP2/DP2/EP4）
 
 | 模型 | 卡数 | 拓扑 | 场景 | 评估模式 | 硬件口径 | 并发 (驻留 / 上限 / DP) | 设备与服务时延 (ms) | 单卡吞吐 (tok/s/卡) |
 | --- | ---: | --- | --- | --- | --- | --- | --- | --- |
-| Qwen4 | 1 | TP1/DP1/EP1 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=381.93 (Pois均值=2000.0, p99=5993.27) | new=42897.5 / pois=38138.1 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=382.04 (Pois均值=1999.99, p99=5993.47) | new=42886.1 / pois=38125.8 |
 | Qwen4 | 1 | TP1/DP1/EP1 | P1 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 1 (max 1, dp=1) | TTFT=819.0 (Pois均值=2000.0, p99=7183.27) | new=20004.9 / pois=14372.1 |
 | Qwen4 | 1 | TP1/DP1/EP1 | P1 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 1 (max 1, dp=1) | TTFT=630.0 (Pois均值=2000.0, p99=6747.2) | new=26006.3 / pois=20924.3 |
-| Qwen4 | 1 | TP1/DP1/EP1 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=3180.41 (Pois均值=14999.95, p99=45394.24) | new=41212.4 / pois=36053.4 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=3190.27 (Pois均值=14999.93, p99=45382.72) | new=41084.9 / pois=35922.2 |
 | Qwen4 | 1 | TP1/DP1/EP1 | P2 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 1 (max 1, dp=1) | TTFT=7760.0 (Pois均值=15000.0, p99=45652.34) | new=16890.7 / pois=10670.6 |
 | Qwen4 | 1 | TP1/DP1/EP1 | P2 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 1 (max 1, dp=1) | TTFT=5969.23 (Pois均值=14999.99, p99=53376.7) | new=21957.9 / pois=16043.7 |
-| Qwen4 | 1 | TP1/DP1/EP1 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=333.78 (Pois均值=6999.91, p99=11259.81) | new=39268.4 / pois=38621.1 |
-| Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=667.72 (Pois均值=2000.0, p99=6934.46) | new=12268.6 / pois=9678.3 |
+| Qwen4 | 1 | TP1/DP1/EP1 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 1 (max 1, dp=1) | TTFT=383.22 (Pois均值=6999.98, p99=12600.07) | new=34202.4 / pois=33238.4 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=554.17 (Pois均值=1999.99, p99=6677.31) | new=14782.4 / pois=12292.2 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 2 (max 2, dp=1) | TTFT=807.4 (Pois均值=2000.0, p99=7153.41) | new=10146.1 / pois=7353.3 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | P1 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 2 (max 2, dp=1) | TTFT=621.08 (Pois均值=1999.99, p99=6692.75) | new=13190.0 / pois=10653.3 |
-| Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=5487.26 (Pois均值=14999.96, p99=52597.03) | new=11943.3 / pois=9089.2 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=4584.34 (Pois均值=14999.98, p99=50236.56) | new=14295.6 / pois=11596.9 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | same_workload_425t_28c_raw | A5_425T_28C (measured) | 2 (max 2, dp=1) | TTFT=7600.0 (Pois均值=14999.98, p99=46820.17) | new=8623.2 / pois=5509.2 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | P2 | same_workload_486t_1p3x_scaled | 425T_28C x1.30 -> 486T_ref | 2 (max 2, dp=1) | TTFT=5846.15 (Pois均值=14999.97, p99=53301.71) | new=11210.1 / pois=8278.1 |
-| Qwen3.8 | 4 | TP2/DP2/EP4 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=569.57 (Pois均值=6999.94, p99=15066.84) | new=11506.1 / pois=10884.2 |
+| Qwen3.8 | 4 | TP2/DP2/EP4 | P3 | device_limit_486t_32c | ATLAS_950_486T_96G (32C) | 2 (max 2, dp=1) | TTFT=532.27 (Pois均值=6999.99, p99=14604.03) | new=12312.4 / pois=11696.3 |
 | Qwen4 | 1 | TP1/DP1/EP1 | D1 | device_limit_486t_32c_kv090 | ATLAS_950_486T_96G (32C) | 141 (max 141, dp=141) | step=29.8 / TPOT=11.64 | out=12118.1 |
 | Qwen4 | 1 | TP1/DP1/EP1 | D1 | same_conc_425t_28c_raw_b102 | A5_425T_28C (measured) | 102 (max 128, dp=102) | step=47.9 / TPOT=18.7 | out=5453.5 |
 | Qwen4 | 1 | TP1/DP1/EP1 | D1 | same_conc_486t_1p3x_b102 | 425T_28C x1.30 -> 486T_ref | 102 (max 128, dp=102) | step=36.85 / TPOT=14.39 | out=7089.5 |
@@ -451,11 +449,3 @@
 | Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_425t_28c_raw_b78 | A5_425T_28C (measured) | 78 (max 84, dp=39) | step=36.03 / TPOT=16.03 | out=1216.1 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_486t_1p3x_b78 | 425T_28C x1.30 -> 486T_ref | 78 (max 84, dp=39) | step=27.72 / TPOT=12.34 | out=1580.9 |
 | Qwen3.8 | 4 | TP2/DP2/EP4 | D2 | same_conc_486t_32c_limit_b78 | ATLAS_950_486T_96G (32C) | 78 (max 84, dp=39) | step=26.63 / TPOT=11.85 | out=1645.4 |
-
-### 为什么两个模型各场景差距不同（Qwen4 P3 最大 vs Qwen3.8 P1 反向）？
-1. **Qwen4 `P3 (128K, 90% 前缀命中)` 差距最大（设备极限 `TTFT = 333.78 ms / newTPS = 39,268.4`）**：
-   - 仿真器仅计算命中后新增 `13,107` token（`2` 个 `8K` chunk）的纯 NPU 前向执行时间，未包含在线服务中必须串行触发的前缀哈希查找、KV 连接器跨层拉取校验（`AscendStoreConnector` / `MooncakeConnectorV2`），以及早期 `425T` 算子下 `128K QSA + IndexScore` 在 `117,965` 历史 KV 读取上的未融合额外开销；这些固定与历史读取耗时**全部摊销在仅 `13.1K` 个新 token 上**，导致相对吞吐分母缩水最显著。
-   - 同时加入 M/D/1 泊松排队（`SLA = 7,000 ms`）后，即使单卡零额外主机开销，服务侧 **`p99 TTFT` 也会拉长到 `11,259.8 ms`**（对比单机执行 `333.78 ms`）。
-2. **`Qwen3.8 P1 (16K, TP2/DP2/EP4, ctx=0)` 反向偏差 (`-6.68%`) 的交叉验证**：
-   - 在 [anchor_3tier_comparison.csv](data/anchor_3tier_comparison.csv) 中，`Q38_P1_c0` 的 `425T×1.30 = 310.54 ms (13,190.0 tok/s/卡)` **快于** `486T` 原生仿真的 `332.78 ms (12,268.6 tok/s/卡)`；拆分算子桶可见 `TP2/DP2/EP4` 下 `COMM_EP (50.71 ms) + COMM_TP (50.63 ms) = 101.34 ms (30.5%)` 在 TensorCast 中按串行非重叠计费，对 `8K` 短上下文 chunk 的片间通信估算略偏保守。
-   - 当上下文拉长至 `128K`（`Q38_P2_c115K`）后，未融合的 `QSA/IndexScore` 计算/访存耗时占主导，`486T` 极限重新拉开 `+4.07%` 正向优化空间，从正反两面交叉验证了通信模型与计算 Roofline 的边界。

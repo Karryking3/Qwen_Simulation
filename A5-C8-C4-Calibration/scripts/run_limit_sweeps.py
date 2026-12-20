@@ -132,27 +132,53 @@ def eval_step(
     if ckey in _STEP_CACHE and (not collect_breakdown or _STEP_CACHE[ckey][1]):
         return _STEP_CACHE[ckey]
     compact_calib.clear()
-    os.environ["TENSOR_CAST_QSA_KV_BYTES"] = str(kv_bytes)
+    # Prefill GenericBlockSparseAttention consumes restored BF16 pages; Decode reads quantized KV directly.
+    os.environ["TENSOR_CAST_QSA_KV_BYTES"] = str(kv_bytes if is_decode else 2.0)
     os.environ["TENSOR_CAST_PLE_ELEM_BYTES"] = "1.03125"
     os.environ["TENSOR_CAST_PLE_DDR_GBPS"] = "80.0"
     runner = get_runner(model_path, recipe, tp, dp, ep, num_dev, num_mtp)
     req = RequestInfo(query_len=q_len, seq_len=seq_len, concurrency=global_conc, is_decode=is_decode)
     buckets = collections.Counter()
     obs = None
-    if collect_breakdown or (not is_decode and extra_mtp_prefill):
+    if collect_breakdown or (not is_decode):
         def obs(rt):
             for ev in rt.event_list:
                 buckets[bucket_op(ev.op_invoke_info.func)] += rt._event_duration_s(ev) * 1e3
     perf = runner.run_inference(requests=[req], generate_inputs_func=generate_inputs, with_sampler=False, runtime_observer=obs)
     ms = perf.execution_time_s.get("analytic", 0.0) * 1e3
-    if not is_decode and extra_mtp_prefill:
+    if not is_decode:
         main_layers = 40 if model_path == QWEN4_MODEL else 48
         qsa_layers = 10 if main_layers == 40 else 12
-        mtp_add = (buckets["QSA_GBSA"] + buckets["QSA_IDX"]) / qsa_layers + (
-            buckets["MOE_GMM"] + buckets["MOE_ROUTE_Q"] + buckets["HC"] + buckets["LINEAR"] * 0.35
-        ) / main_layers
-        ms += mtp_add
-        buckets["MTP_PREFILL_1L"] = mtp_add
+        eff_qsa_layers = qsa_layers + (1 if extra_mtp_prefill else 0)
+        if extra_mtp_prefill:
+            mtp_add = (buckets["QSA_GBSA"] + buckets["QSA_IDX"]) / qsa_layers + (
+                buckets["MOE_GMM"] + buckets["MOE_ROUTE_Q"] + buckets["HC"] + buckets["LINEAR"] * 0.35
+            ) / main_layers
+            ms += mtp_add
+            buckets["MTP_PREFILL_1L"] = mtp_add
+        history = max(0, seq_len - q_len)
+        if history > 0:
+            local_kv_heads = max(1, 2 // tp)
+            hbm_eff_bps = 4 * (1024 ** 4) * 0.8
+            restore_bytes = eff_qsa_layers * history * (2 * local_kv_heads * 256) * (kv_bytes + 2.0)
+            restore_ms = (restore_bytes / hbm_eff_bps + eff_qsa_layers * 2e-6) * 1e3
+            ms += restore_ms
+            buckets["QSA_PREP"] += restore_ms
+        if num_dev > 1:
+            act_b = 0.53125 if recipe == "c4" else 1.03125
+            ep_quant_scale = (act_b + 2.0) / 4.0
+            ep_saved = buckets["COMM_EP"] * (1.0 - ep_quant_scale)
+            buckets["COMM_EP"] -= ep_saved
+            ms -= ep_saved
+            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.50"))
+            comm_total = buckets["COMM_EP"] + buckets["COMM_TP"]
+            compute_ms = max(0.0, ms - comm_total)
+            comm_hidden = min(compute_ms, overlap_ratio * comm_total)
+            if comm_total > 0 and comm_hidden > 0:
+                keep = (comm_total - comm_hidden) / comm_total
+                buckets["COMM_EP"] *= keep
+                buckets["COMM_TP"] *= keep
+                ms -= comm_hidden
     res = (ms, buckets, runner.model_weight_size_gb)
     _STEP_CACHE[ckey] = res
     return res
@@ -160,11 +186,29 @@ def eval_step(
 
 def eval_prefill_ttft(model_path: str, recipe: str, kv_bytes: float, tp: int, dp: int, ep: int, num_dev: int, new_tokens: int, prefix_len: int, chunk_size: int = 8192):
     chunks = []
-    pos = prefix_len
-    rem = new_tokens
-    total_ms = 0.0
     total_bk = collections.Counter()
+    total_ms = 0.0
     w_gb = 0.0
+    if prefix_len > 0:
+        # Align cached prefix to 1536-token hybrid block boundary and load QSA KV + GDN state over official Host link.
+        total_seq = prefix_len + new_tokens
+        aligned_prefix = (prefix_len // 1536) * 1536
+        phys_new_tokens = total_seq - aligned_prefix
+        eff_qsa_layers = 11 if model_path == QWEN4_MODEL else 13
+        gdn_layers = 30 if model_path == QWEN4_MODEL else 36
+        local_kv_heads = max(1, 2 // tp)
+        local_val_heads = 32 // tp
+        host_bw_bps = 112e9 * 0.8
+        prefix_qsa_bytes = eff_qsa_layers * aligned_prefix * (2 * local_kv_heads * 256 * kv_bytes + 128 * 1.03125)
+        prefix_gdn_bytes = gdn_layers * local_val_heads * 128 * 128 * 2.0
+        prefix_load_ms = ((prefix_qsa_bytes + prefix_gdn_bytes) / host_bw_bps + (eff_qsa_layers + gdn_layers) * 5e-6) * 1e3
+        total_ms += prefix_load_ms
+        total_bk["PREFIX_KV_LOAD"] += prefix_load_ms
+        pos = aligned_prefix
+        rem = phys_new_tokens
+    else:
+        pos = 0
+        rem = new_tokens
     while rem > 0:
         q = min(chunk_size, rem)
         seq = pos + q
@@ -283,6 +327,10 @@ def run_q4_shard(task: tuple):
                     "total_ms": round(ttft_ms, 2),
                 })
         logs.append(f"  [Q4 {var_name:7s} {sc_name}] TTFT={ttft_ms:7.2f}ms | newTPS={new_tps:8.1f} equivTPS={equiv_tps:9.1f} | Poisson_new={p_new_tps:8.1f} ({qinfo['poisson_max_qps']:.3f} rps)")
+
+    if os.environ.get("LIMIT_PREFILL_ONLY") == "1":
+        print("\n".join(logs) + f"\n  [DONE Q4 {var_name} prefill-only in {time.time() - t_start:.1f}s]", flush=True)
+        return summary_rows, decode_rows, op_rows
 
     kv_fmt = "c4" if recipe == "c4" else "c8"
     b_dense = sorted(set(
@@ -429,6 +477,10 @@ def run_q38_shard(task: tuple):
                 })
         logs.append(f"  [Q38 {var_name:6s} {topo_name:11s} {sc_name}] TTFT={ttft_ms:8.2f}ms ({sla_ok}) | new/card={card_new_tps:7.1f} equiv/card={card_equiv_tps:8.1f}")
 
+    if os.environ.get("LIMIT_PREFILL_ONLY") == "1":
+        print("\n".join(logs) + f"\n  [DONE Q38 {var_name} {topo_name} prefill-only in {time.time() - t_start:.1f}s]", flush=True)
+        return q38_rows, op_rows
+
     b_dp_dense = sorted(set(
         [1, 21, 23, 39, 41, 42, 45, 46, 50, 78, 80, 81, 90, 98, 116, 154, 211]
         + list(range(4, 161, 4))
@@ -536,6 +588,9 @@ def check_csvs_clean(paths: list[Path]):
 
 def main():
     t0 = time.time()
+    prefill_only = "--prefill-only" in sys.argv[1:]
+    if prefill_only:
+        os.environ["LIMIT_PREFILL_ONLY"] = "1"
     tasks = [
         ("q4", "C8_std", "c8", 1.03125),
         ("q4", "C8_prof", "c8_prof", 1.03125),
@@ -547,7 +602,8 @@ def main():
         ("q38", "C4_std", "c4", 0.53125, "TP2/DP2/EP4", 2, 2, 4),
         ("q38", "C4_std", "c4", 0.53125, "TP4/DP1/EP4", 4, 1, 4),
     ]
-    print(f"=== Launching 9-worker parallel 486T 32C Limit Sweeps ({len(tasks)} shards) ===", flush=True)
+    mode_tag = "PREFILL-ONLY" if prefill_only else "FULL"
+    print(f"=== Launching 9-worker parallel 486T 32C Limit Sweeps [{mode_tag}] ({len(tasks)} shards) ===", flush=True)
 
     q4_summary_rows, q4_decode_rows = [], []
     q38_rows = []
@@ -567,13 +623,33 @@ def main():
             q38_rows.extend(r_rows)
             op_breakdown_rows.extend(o_rows)
 
+    if prefill_only:
+        with (OUT_DIR / "qwen4_c8_c4_summary.csv").open() as f:
+            existing_q4_d = [r for r in csv.DictReader(f) if r["phase"] == "Decode"]
+        with (OUT_DIR / "qwen38_c8_c4_topologies.csv").open() as f:
+            existing_q38_d = [r for r in csv.DictReader(f) if r["phase"] == "Decode"]
+        with (OUT_DIR / "operator_breakdowns.csv").open() as f:
+            existing_bk_d = [r for r in csv.DictReader(f) if r["scenario"].startswith("D")]
+        q4_merged = []
+        for qvar in ("C8_std", "C8_prof", "C4_std"):
+            q4_merged.extend(r for r in q4_summary_rows if r["quant"] == qvar)
+            q4_merged.extend(r for r in existing_q4_d if r["quant"] == qvar)
+        q4_summary_rows = q4_merged
+        q38_merged = []
+        for qvar in ("C8_std", "C4_std"):
+            for tname in ("TP1/DP4/EP4", "TP2/DP2/EP4", "TP4/DP1/EP4"):
+                q38_merged.extend(r for r in q38_rows if r["quant"] == qvar and r["topology"] == tname)
+                q38_merged.extend(r for r in existing_q38_d if r["quant"] == qvar and r["topology"] == tname)
+        q38_rows = q38_merged
+        op_breakdown_rows.extend(existing_bk_d)
+
     q38_best_rows = []
     grouped = collections.defaultdict(list)
     for r in q38_rows:
-        if r["sla_pass"]:
+        if str(r["sla_pass"]).lower() == "true":
             grouped[(r["quant"], r["scenario"], r["tier"], r["mem_util"], r["mode"])].append(r)
     for _, lst in sorted(grouped.items()):
-        q38_best_rows.append(max(lst, key=lambda x: x["new_tps_per_card"]))
+        q38_best_rows.append(max(lst, key=lambda x: float(x["new_tps_per_card"])))
 
     joint_rows = []
     seen_joint = set()
@@ -702,12 +778,13 @@ def main():
         if not rows:
             return
         with path.open("w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
             w.writeheader()
             w.writerows(rows)
 
     write_csv(OUT_DIR / "qwen4_c8_c4_summary.csv", q4_summary_rows)
-    write_csv(OUT_DIR / "qwen4_decode_curves.csv", q4_decode_rows)
+    if not prefill_only:
+        write_csv(OUT_DIR / "qwen4_decode_curves.csv", q4_decode_rows)
     write_csv(OUT_DIR / "qwen38_c8_c4_topologies.csv", q38_rows)
     write_csv(OUT_DIR / "qwen38_best_c8_c4.csv", q38_best_rows)
     write_csv(OUT_DIR / "joint_pd_summary.csv", joint_rows)

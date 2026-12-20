@@ -108,7 +108,8 @@ def bucket_op(name) -> str:
 
 def run_limit_point(model_path: str, recipe: str, kv_bytes: float, tp: int, dp: int, ep: int, num_dev: int, q_len: int, seq_len: int, conc: int, is_decode: bool, num_mtp: int, extra_mtp_prefill_layers: int = 0):
     compact_calib.clear()
-    os.environ["TENSOR_CAST_QSA_KV_BYTES"] = str(kv_bytes)
+    # Prefill GenericBlockSparseAttention consumes restored BF16 pages; Decode reads quantized KV directly.
+    os.environ["TENSOR_CAST_QSA_KV_BYTES"] = str(kv_bytes if is_decode else 2.0)
     os.environ["TENSOR_CAST_PLE_ELEM_BYTES"] = "1.03125"
     os.environ["TENSOR_CAST_PLE_DDR_GBPS"] = "80.0"
     runner = get_runner(model_path, recipe, tp, dp, ep, num_dev, num_mtp)
@@ -121,13 +122,39 @@ def run_limit_point(model_path: str, recipe: str, kv_bytes: float, tp: int, dp: 
 
     perf = runner.run_inference(requests=[req], generate_inputs_func=generate_inputs, with_sampler=False, runtime_observer=obs)
     exec_ms = perf.execution_time_s.get("analytic", 0.0) * 1e3
-    if not is_decode and extra_mtp_prefill_layers > 0:
+    if not is_decode:
         main_layers = 40 if model_path == QWEN4_MODEL else 48
         qsa_layers = 10 if main_layers == 40 else 12
-        mtp_add = (buckets["QSA_GBSA"] + buckets["QSA_IDX"]) / qsa_layers + (
-            buckets["MOE_GMM"] + buckets["MOE_ROUTE_Q"] + buckets["HC"] + buckets["LINEAR"] * 0.35
-        ) / main_layers
-        exec_ms += mtp_add * extra_mtp_prefill_layers
+        eff_qsa_layers = qsa_layers + extra_mtp_prefill_layers
+        if extra_mtp_prefill_layers > 0:
+            mtp_add = (buckets["QSA_GBSA"] + buckets["QSA_IDX"]) / qsa_layers + (
+                buckets["MOE_GMM"] + buckets["MOE_ROUTE_Q"] + buckets["HC"] + buckets["LINEAR"] * 0.35
+            ) / main_layers
+            exec_ms += mtp_add * extra_mtp_prefill_layers
+            buckets["MTP_PREFILL_1L"] = mtp_add * extra_mtp_prefill_layers
+        history = max(0, seq_len - q_len)
+        if history > 0:
+            local_kv_heads = max(1, 2 // tp)
+            hbm_eff_bps = 4 * (1024 ** 4) * 0.8
+            restore_bytes = eff_qsa_layers * history * (2 * local_kv_heads * 256) * (kv_bytes + 2.0)
+            restore_ms = (restore_bytes / hbm_eff_bps + eff_qsa_layers * 2e-6) * 1e3
+            exec_ms += restore_ms
+            buckets["QSA_PREP"] += restore_ms
+        if num_dev > 1:
+            act_b = 0.53125 if recipe == "c4" else 1.03125
+            ep_quant_scale = (act_b + 2.0) / 4.0
+            ep_saved = buckets["COMM_EP"] * (1.0 - ep_quant_scale)
+            buckets["COMM_EP"] -= ep_saved
+            exec_ms -= ep_saved
+            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.50"))
+            comm_total = buckets["COMM_EP"] + buckets["COMM_TP"]
+            compute_ms = max(0.0, exec_ms - comm_total)
+            comm_hidden = min(compute_ms, overlap_ratio * comm_total)
+            if comm_total > 0 and comm_hidden > 0:
+                keep = (comm_total - comm_hidden) / comm_total
+                buckets["COMM_EP"] *= keep
+                buckets["COMM_TP"] *= keep
+                exec_ms -= comm_hidden
     return exec_ms, buckets
 
 

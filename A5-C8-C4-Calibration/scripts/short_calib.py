@@ -29,7 +29,25 @@ def _detect_kind(proj, default_hw='A5_950DT'):
 
 def install(hw='A5_950DT'):
     compact_calib.install()
+    import tensor_cast.transformers.transformations as tr
     from tensor_cast.layers.moe_layer import FusedMoETensorCast
+
+    if not getattr(tr, '_short_calib_shared_tp_patched', False):
+        tr._short_calib_shared_tp_patched = True
+        _orig_get_shared_group = tr._get_shared_expert_tp_group
+
+        def _get_shared_expert_tp_group_local(parallel_config, group_manager):
+            if (
+                parallel_config.expert_parallel_size > 1
+                and parallel_config.moe_tensor_parallel_size == 1
+                and parallel_config.shared_expert_tp_size == 1
+            ):
+                # Replicate shared_experts on local token shards under EP>1 & moe_tp==1
+                # before the single routed all_gather, avoiding redundant full-token all_reduce.
+                return group_manager.shared_expert_tp_group
+            return _orig_get_shared_group(parallel_config, group_manager)
+
+        tr._get_shared_expert_tp_group = _get_shared_expert_tp_group_local
 
     def forward(self, hidden_states, topk_indices, topk_weights, skip_shared_experts=False):
         split = self.get_split_sizes(topk_indices.numel(), self.top_k)
@@ -77,8 +95,7 @@ def install(hw='A5_950DT'):
             a, r = T.dynamic_quantize_symmetric(y, [-1], torch.float32, torch.int8)
             z = T.grouped_matmul_quant_int4(parts(a), v, t, none, parts(r), none, none, dt)
         z = self.ep_group.all_to_all(z, split[0], split[1])
-        z = T.unpermute_tokens(z, topk_indices)
-        out = (z * topk_weights.unsqueeze(-1)).sum(dim=-2).view(hidden_states.shape)
+        out = T.unpermute_tokens(z, topk_indices, probs=topk_weights).view(hidden_states.shape)
         if self.shared_experts and not skip_shared_experts:
             out = out + self._run_shared_experts(hidden_states)
         return out.to(dt)

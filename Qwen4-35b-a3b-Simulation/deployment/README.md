@@ -55,14 +55,14 @@ D1 为 16K/1K，D2 为 128K/1K。每格为总并发和净输出 TPS。放开列�
 |配置|D1 当前限制|D1 放开|D2 两种策略相同|
 |---|---|---|---|
 |A3-BF16|[64 / 4,576](layers/A3-BF16-D1.md)|[134 / 7,317](layers/A3-BF16-D1-relaxed.md)|[18 / 1,520](layers/A3-BF16-D2.md)|
-|A3-C8|[64 / 4,656](layers/A3-C8-D1.md)|[168 / 8,424](layers/A3-C8-D1-relaxed.md)|[30 / 2,419](layers/A3-C8-D2.md)|
+|A3-C8|[64 / 4,656](layers/A3-C8-D1.md)|[168 / 8,424](layers/A3-C8-D1-relaxed.md)|[42 / 3,088](layers/A3-C8-D2.md)|
 |950-BF16|[85 / 8,545](layers/950-BF16-D1.md)|同左|[17 / 2,281](layers/950-BF16-D2.md)|
 |950-C8|[123 / 10,860](layers/950-C8-D1.md)|同左|[30 / 3,813](layers/950-C8-D2.md)|
 |950-C4|[128 / 11,181](layers/950-C4-D1.md)|[149 / 11,992](layers/950-C4-D1-relaxed.md)|[49 / 5,435](layers/950-C4-D2.md)|
 |H20-BF16|[114 / 5,727](layers/H20-BF16-D1.md)|同左|[16 / 1,570](layers/H20-BF16-D2.md)|
 |H20-NVFP4|[118 / 5,922](layers/H20-NVFP4-D1.md)|同左|[55 / 3,489](layers/H20-NVFP4-D2.md)|
 
-A3 C8 放开后 168 路最差种子为 19.949 ms，170 路为 20.057 ms。950 C4 长请求由旧估计 50 调整为 49。新估计考虑状态页对齐，但仍需量化启动日志验证。若压缩未释放物理页，按 [fixed_pages_capacity](replay/decode_best.csv) 列看保守容量。C4 为假设场景，未验证原生执行及精度。
+A3 C8 D2 现按 `INT8` KV（`11,594 B/tok`）与每请求固定状态/循环预留（`150.2 MiB/req`）计容，修正为 `21/die = 42` 总并发（对齐 `A3EPD2b.jsonl` 补采，13.5953 ms、`3,088.49` 输出 TPS；旧 `30 / 2,419` 逐层报告 [A3-C8-D2.md](layers/A3-C8-D2.md) 保留作历史采样快照）。A3 C8 D1 放开后 168 路最差种子为 19.949 ms，170 路为 20.057 ms。950 C4 长请求由旧估计 50 调整为 49。新估计考虑状态页对齐，但仍需量化启动日志验证。若压缩未释放物理页，按 [fixed_pages_capacity](replay/decode_best.csv) 列看保守容量。C4 为假设场景，未验证原生执行及精度。
 
 ## P 和 D 联合回放
 

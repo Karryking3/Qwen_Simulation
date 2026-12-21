@@ -27,6 +27,11 @@ def cap(h,k,L,P=False,H=0,group=32,locked=False):
   return int((pool-H*unit)/((end-H)*unit))
  if h=='A3':
   pool=(40.21 if P else 33.89)*2**30
+  if not P and k==8 and not locked:
+   # INT8 main KV (11*1024 B/tok) + INT8 Indexer (330 B/tok) + fixed per-request GDN state & circular reserve.
+   kv_unit=11*1024+10*132/4
+   fixed_state=30*32*128*128*2+10*1024*kv_unit
+   return int((pool-H*kv_unit)/((math.ceil(end/1024)*1024-H)*kv_unit+fixed_state))
   unit=pool/(2611694 if P else 1239311)-delta
   return int((pool-H*unit)/((math.ceil(end/1024)*1024-H)*unit))
  page=15089728

@@ -17,9 +17,9 @@ Qwen3.8-Flash-Next,C4_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.90,MTP3_ref,3.1
 Qwen3.8-Flash-Next,C4_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP0,1.0,28,112,2539,3200,22.01,19.83,19.83,-,True,1411.9,1411.9,5647.7,-,180
 Qwen3.8-Flash-Next,C4_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP2_real,2.247,45,180,2539,3200,25.24,29.74,13.24,-,True,3399.6,3399.6,13598.3,-,180
 Qwen3.8-Flash-Next,C4_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP3_ref,3.1,45,180,2539,3200,25.67,34.01,10.97,-,True,4101.5,4101.5,16406.1,-,180
-Qwen3.8-Flash-Next,C4_std,P1,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,695.75,-,695.75,True,23548.7,23548.7,94194.6,-,164
-Qwen3.8-Flash-Next,C4_std,P2,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,5726.91,-,5726.91,True,22887.0,22887.0,91548.1,-,164
-Qwen3.8-Flash-Next,C4_std,P3,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,658.21,-,658.21,True,19913.1,199134.0,79652.4,-,164
+Qwen3.8-Flash-Next,C4_std,P1,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,832.8,-,832.8,True,19673.4,19673.4,78693.5,-,164
+Qwen3.8-Flash-Next,C4_std,P2,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,6823.31,-,6823.31,True,19209.4,19209.4,76837.7,-,164
+Qwen3.8-Flash-Next,C4_std,P3,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2325,3200,22.01,766.22,-,766.22,True,17106.1,171063.3,68424.3,-,164
 Qwen3.8-Flash-Next,C8_std,D1,Decode,compute_20ms_limit,TP1/DP4/EP4,1,4,4,unconstrained,MTP0,1.0,36,144,2039,1664,22.01,19.96,19.96,-,True,1803.9,1803.9,7215.5,-,324
 Qwen3.8-Flash-Next,C8_std,D1,Decode,compute_20ms_limit,TP1/DP4/EP4,1,4,4,unconstrained,MTP2_real,2.413,136,544,2039,1664,25.24,47.17,19.55,-,True,6957.1,6957.1,27828.5,-,324
 Qwen3.8-Flash-Next,C8_std,D1,Decode,compute_20ms_limit,TP1/DP4/EP4,1,4,4,unconstrained,MTP3_ref,3.1,152,608,2039,1664,25.67,60.68,19.57,-,True,7765.8,7765.8,31063.0,-,324
@@ -38,6 +38,6 @@ Qwen3.8-Flash-Next,C8_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.90,MTP3_ref,3.1
 Qwen3.8-Flash-Next,C8_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP0,1.0,23,92,2227,1664,22.01,19.0,19.0,-,True,1210.2,1210.2,4840.9,-,92
 Qwen3.8-Flash-Next,C8_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP2_real,2.247,23,92,2227,1664,25.24,24.11,10.73,-,True,2143.2,2143.2,8572.6,-,92
 Qwen3.8-Flash-Next,C8_std,D2,Decode,kv_limit,TP1/DP4/EP4,1,4,4,0.95,MTP3_ref,3.1,23,92,2227,1664,25.67,26.16,8.44,-,True,2725.6,2725.6,10902.5,-,92
-Qwen3.8-Flash-Next,C8_std,P1,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,767.91,-,767.91,True,21335.9,21335.9,85343.8,-,84
-Qwen3.8-Flash-Next,C8_std,P2,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,6305.89,-,6305.89,True,20785.6,20785.6,83142.6,-,84
-Qwen3.8-Flash-Next,C8_std,P3,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,730.5,-,730.5,True,17942.5,179428.0,71770.1,-,84
+Qwen3.8-Flash-Next,C8_std,P1,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,892.43,-,892.43,True,18358.9,18358.9,73435.8,-,84
+Qwen3.8-Flash-Next,C8_std,P2,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,7302.05,-,7302.05,True,17950.0,17950.0,71800.1,-,84
+Qwen3.8-Flash-Next,C8_std,P3,Prefill,device_limit,TP1/DP4/EP4,1,4,4,0.90,chunk8192,1.0,1,4,2039,1664,22.01,818.85,-,818.85,True,16006.5,160067.7,64026.1,-,84

@@ -13,10 +13,10 @@
 
 ## 2026-12-18 Ascend A5 486T 32C 极限性能仿真与 425T (`×1.30`) 对照 (C8 / C4)
 
-围绕 [Issue #6](https://github.com/Karryking3/Qwen_Simulation/issues/6) · [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7) · [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8) 对齐仿真目标：**以 `ATLAS_950_486T_96G`（`486T 32 核`）硬件与算法极限性能为主体**，不再用早期 `425T 28 核` 工程样机 trace 中的软件低效去全局覆盖仿真估算器（详情与全量表格见 [A5-C8-C4-Calibration/README.md](A5-C8-C4-Calibration/README.md) 与 [`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `4930b138`）。
+围绕 [Issue #6](https://github.com/Karryking3/Qwen_Simulation/issues/6) · [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7) · [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8) 对齐仿真目标：**以 `ATLAS_950_486T_96G`（`486T 32 核`）硬件与算法极限性能为主体**，不再用早期 `425T 28 核` 工程样机 trace 中的软件低效去全局覆盖仿真估算器（详情与全量表格见 [A5-C8-C4-Calibration/README.md](A5-C8-C4-Calibration/README.md) 与 [`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `3278eebd`）。
 
 - **改了什么**：
-  1. **移除全部全局 `@register_op_estimator` 效率 override**：同步上游 `Ascend/msmodeling`（`95a2563e`，含 `#802`、`#1347`）及多分支更新后，恢复原生 `ATLAS_950_486T_96G` 理论极限建模；早期 `425T 28C` 实测轨迹仅按 **`×1.30`**（时延 `÷1.30`、吞吐 `×1.30`）折算作参考，并由独立模块 [a5_qwen_calibration.py](A5-C8-C4-Calibration/patches/a5_qwen_calibration.py) 输出 30 组逐算子 Roofline 下界审计。
+  1. **移除全部全局 `@register_op_estimator` 效率 override**：同步上游 `Ascend/msmodeling`（`90b9c902`，含 `#802`、`#1347`）及多分支更新后，恢复原生 `ATLAS_950_486T_96G` 理论极限建模；早期 `425T 28C` 实测轨迹仅按 **`×1.30`**（时延 `÷1.30`、吞吐 `×1.30`）折算作参考，并由独立模块 [a5_qwen_calibration.py](A5-C8-C4-Calibration/patches/a5_qwen_calibration.py) 输出 30 组逐算子 Roofline 下界审计。
   2. **仅保留结构性/载荷与口径修复**：`qwen4_exp` / `qwen4_moe` GDN KV 排除与 `cache_position` 修复、`#802` QSA Indexer 无条件 4-Head TP 复制、QSA MXFP8 (`1.03125 B`) / MXFP4 (`0.53125 B`) KV 字节率、PLE DDR lookup（`1.03125 B/elem`）、+1 MTP Prefill 层，以及 **`Qwen3.8 MTP3_ref` 有效接受长度修正为 `3.1`（`1 + 2.1`）**。
 - **三档锚点与算子 Roofline 核心发现**（[anchor_3tier_comparison.csv](A5-C8-C4-Calibration/data/anchor_3tier_comparison.csv) · [operator_roofline_audit.csv](A5-C8-C4-Calibration/data/operator_roofline_audit.csv)）：
   - 在 `Q4_D1_b102` 上，`425T 28C` 实测 `47.90 ms -> ×1.30 = 36.85 ms (7,089.5 tok/s)`，而 `486T 32C` 原生极限为 **`25.57 ms`（`+44.1%` 优化空间，5 点同并发复核 `10,370.4 tok/s`）**；5 组同并发 5 点积分与中点偏差均为 **`+0.000%`**（[same_concurrency_check.csv](A5-C8-C4-Calibration/data/same_concurrency_check.csv)）。
@@ -24,10 +24,11 @@
 - **486T 32C 极限性能 C8 vs C4 核心结论**（`TPOT < 20 ms`，`MTP2_real`）：
   - **Qwen4-35B-A3B（单卡 `TP1/DP1/EP1`）**：D1（`16K+1K`）在 `kv_limit`（`u=0.90/0.95`）下，`C8_std` 极限并发 `141 / 153`、吞吐 `12,118.1 / 12,554.7 tok/s`（放开显存纯算力 20ms 极限 `b=320 / 16,115.1`），`C4_std` 释放在 KV 限制下的并发至 `184 / 200`、吞吐达 **`12,805.7 / 13,211.7 tok/s`**（对齐 `acc=2.50` 达 `13,367.1 / 13,790.9`）；**D2（`128K+1K`）** 下 `C4_std` 将 KV 并发从 `32 / 35`（`4,127.9 / 4,417.7`）扩至 **`56 / 61`、吞吐达 `5,841.8 / 6,149.9 tok/s（+41.5% / +39.2%`；对齐 `2.50` 达 `6,097.9 / 6,419.6`）**。
   - **Qwen3.8-Flash-Next（4 卡最优 `TP1/DP4/EP4`）**：D1 `kv_limit (0.90)` 下 `C8_std` 为 `5,657.4/card`（`MTP3_ref 3.1` 为 `6,238.3/card`，纯算力 20ms 极限 `7,765.8/card`），`C4_std` 达 `6,632.8/card`（`MTP3_ref 3.1` 为 `7,192.4/card`）；**D2（`128K+1K`）** 下 `C4_std` 将并发从 `84 / 92` 扩至 **`164 / 180`**，`MTP2_real` 单卡吞吐 **`3,209.0 / 3,399.6 tok/s/card`（4 卡 `12,836.2 / 13,598.3`，相比 C8 `+60.8% / +58.6%`）**，`MTP3_ref` 可达 **`3,889.1 / 4,101.5 tok/s/card`**。
-- **联合配比、物理修复与服务同口径回放（回应 [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7) · [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8)）**：
-  - 修复 `P3 (128K, 90% 命中)`：`1536` 混合块对齐（物理新算 `14,336` tokens）+ Prefill BF16 `_restore_pages` + 官方 `89.6 GB/s` Host-link KV/GDN 加载，Qwen4 `C8_std P3` 由 `333.78 ms (39,268.4)` 修正为 **`383.22 ms (34,202.4 newTPS)`**（C4 为 `355.23 ms / 36,897.2`）。
-  - 修复 `Qwen3.8` 多卡 Prefill：量化 EP Dispatch 字节率 + `50%` HCCS-AICore 通信-计算重叠，`Q38_P1_c0` 由 `332.78 ms (-6.68%)` 修正为 **`275.97 ms (+12.53%)`**（`TP2/DP2/EP4 P1` 达 `14,782.4/card` > `425T×1.30` 的 `13,190.0`），全部 9/9 锚点均为正向优化空间。
-  - [joint_pd_summary.csv](A5-C8-C4-Calibration/data/joint_pd_summary.csv)（153 行）全部满足连续上限 ≥ 最优整数比 ≥ 1P1D；32 核抓包脱敏摘要请求见 [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8)。
+- **32 核 `486T` 实测归档与 Prefill 口径纠偏（回应 [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7) · [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8)）**：
+  - 已归档并复核全部 7 份 32 核 `486T` 无栈脱敏摘要及 `native_P/D.json`（[data/486t_nostack/](A5-C8-C4-Calibration/data/486t_nostack/)）：45 个留出点主干算子 MAPE 从原生 **`36.07%` 降至 `1.64%`**（**仅限 5 组主干设备算子，不等同端到端 TTFT/TPOT 误差**）。
+  - **`P3 (128K, 90% 命中)`**：保留已获 100% 证实的 `1536` 混合块对齐（本地命中 `116,736` / 重算 `14,336` tokens，`89.0625%`）+ BF16 `_restore_pages`；实测外部 KV 传输为 `0`，因此默认纯设备 `device_limit` 移除 `PREFIX_KV_LOAD`（Qwen4 `C8_std P3` **`365.64 ms / 35,847.0 newTPS`**，`C4_std` **`344.99 ms / 37,992.8 newTPS`**），可选 `89.6 GB/s` 主机加载单列于 [service_aligned_replay.csv](A5-C8-C4-Calibration/data/service_aligned_replay.csv)（`+17.58 ms` → `383.22 ms`）。
+  - **`Qwen3.8` 多卡 Prefill**：32 核实测确认历史 EP 为 `AllGather / ReduceScatter` 且 EP/TP 与计算重叠率为 **`0% / 0%`**；已回退默认 `50%` 通信重叠与量化 EP Dispatch 扣除（恢复 `TENSOR_CAST_PREFILL_COMM_OVERLAP=0.0`），`Q38_P1_c0` 原生串行通信 `332.78 ms` 对比 32 核直测 **`414.35 ms`** 具 **`+24.51%`** 正向空间（此前 vs `×1.30 = 310.54 ms` 的 `-6.68%` 源于 `~106 ms` 通信不随核数按 `1.30×` 缩放）。
+  - [joint_pd_summary.csv](A5-C8-C4-Calibration/data/joint_pd_summary.csv)（153 行）全部满足连续上限 ≥ 最优整数比 ≥ 1P1D。
 
 ## 仿真场景与指标
 

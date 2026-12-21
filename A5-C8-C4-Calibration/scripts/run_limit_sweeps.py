@@ -165,12 +165,9 @@ def eval_step(
             ms += restore_ms
             buckets["QSA_PREP"] += restore_ms
         if num_dev > 1:
-            act_b = 0.53125 if recipe == "c4" else 1.03125
-            ep_quant_scale = (act_b + 2.0) / 4.0
-            ep_saved = buckets["COMM_EP"] * (1.0 - ep_quant_scale)
-            buckets["COMM_EP"] -= ep_saved
-            ms -= ep_saved
-            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.50"))
+            # 32-core TP2/DP2/EP4 traces confirmed AllGather/ReduceScatter EP (no quantized Dispatch)
+            # and 0% / 0% EP/TP compute overlap. Default to serialized collectives unless explicitly overridden.
+            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.0"))
             comm_total = buckets["COMM_EP"] + buckets["COMM_TP"]
             compute_ms = max(0.0, ms - comm_total)
             comm_hidden = min(compute_ms, overlap_ratio * comm_total)
@@ -184,26 +181,50 @@ def eval_step(
     return res
 
 
-def eval_prefill_ttft(model_path: str, recipe: str, kv_bytes: float, tp: int, dp: int, ep: int, num_dev: int, new_tokens: int, prefix_len: int, chunk_size: int = 8192):
+def estimate_host_prefix_load_ms(model_path: str, kv_bytes: float, tp: int, aligned_prefix: int) -> float:
+    """Optional standalone Host/Connector prefix KV+GDN load estimate (112 GB/s * 0.8 = 89.6 GB/s)."""
+    if aligned_prefix <= 0:
+        return 0.0
+    eff_qsa_layers = 11 if model_path == QWEN4_MODEL else 13
+    gdn_layers = 30 if model_path == QWEN4_MODEL else 36
+    local_kv_heads = max(1, 2 // tp)
+    local_val_heads = 32 // tp
+    host_bw_bps = 112e9 * 0.8
+    prefix_qsa_bytes = eff_qsa_layers * aligned_prefix * (2 * local_kv_heads * 256 * kv_bytes + 128 * 1.03125)
+    prefix_gdn_bytes = gdn_layers * local_val_heads * 128 * 128 * 2.0
+    return ((prefix_qsa_bytes + prefix_gdn_bytes) / host_bw_bps + (eff_qsa_layers + gdn_layers) * 5e-6) * 1e3
+
+
+def eval_prefill_ttft(
+    model_path: str,
+    recipe: str,
+    kv_bytes: float,
+    tp: int,
+    dp: int,
+    ep: int,
+    num_dev: int,
+    new_tokens: int,
+    prefix_len: int,
+    chunk_size: int = 8192,
+    include_host_prefix_load: bool | None = None,
+):
     chunks = []
     total_bk = collections.Counter()
     total_ms = 0.0
     w_gb = 0.0
+    if include_host_prefix_load is None:
+        include_host_prefix_load = os.environ.get("TENSOR_CAST_INCLUDE_HOST_PREFIX_LOAD", "0") == "1"
     if prefix_len > 0:
-        # Align cached prefix to 1536-token hybrid block boundary and load QSA KV + GDN state over official Host link.
+        # Align cached prefix to 1536-token hybrid block boundary (confirmed 100% by 32-core P3 capture).
+        # 32-core P3 steady-state window measured 0 external KV transfers (local HBM hit), so keep Host/Connector
+        # PREFIX_KV_LOAD out of pure device_limit by default unless explicitly opted in.
         total_seq = prefix_len + new_tokens
         aligned_prefix = (prefix_len // 1536) * 1536
         phys_new_tokens = total_seq - aligned_prefix
-        eff_qsa_layers = 11 if model_path == QWEN4_MODEL else 13
-        gdn_layers = 30 if model_path == QWEN4_MODEL else 36
-        local_kv_heads = max(1, 2 // tp)
-        local_val_heads = 32 // tp
-        host_bw_bps = 112e9 * 0.8
-        prefix_qsa_bytes = eff_qsa_layers * aligned_prefix * (2 * local_kv_heads * 256 * kv_bytes + 128 * 1.03125)
-        prefix_gdn_bytes = gdn_layers * local_val_heads * 128 * 128 * 2.0
-        prefix_load_ms = ((prefix_qsa_bytes + prefix_gdn_bytes) / host_bw_bps + (eff_qsa_layers + gdn_layers) * 5e-6) * 1e3
-        total_ms += prefix_load_ms
-        total_bk["PREFIX_KV_LOAD"] += prefix_load_ms
+        if include_host_prefix_load:
+            prefix_load_ms = estimate_host_prefix_load_ms(model_path, kv_bytes, tp, aligned_prefix)
+            total_ms += prefix_load_ms
+            total_bk["PREFIX_KV_LOAD"] += prefix_load_ms
         pos = aligned_prefix
         rem = phys_new_tokens
     else:
@@ -305,6 +326,12 @@ def run_q4_shard(task: tuple):
         p_new_tps = new_tok * qinfo["poisson_max_qps"]
         p_equiv_tps = equiv_tok * qinfo["poisson_max_qps"]
         scaled_ref = round(q4_prefill_425t_tps[sc_name] * SCALE_425T_TO_486T, 1) if (sc_name in q4_prefill_425t_tps and var_name.startswith("C8")) else "-"
+        if pfx > 0:
+            aligned_hit = (pfx // 1536) * 1536
+            opt_host_ms = estimate_host_prefix_load_ms(QWEN4_MODEL, kv_b, 1, aligned_hit)
+            row_notes = f"chunks={len(chunks)};aligned_hit={aligned_hit};opt_host_kv_load_ms={opt_host_ms:.2f}"
+        else:
+            row_notes = f"chunks={len(chunks)}"
         summary_rows.append({
             "model": "Qwen4-35B-A3B", "quant": var_name, "scenario": sc_name, "phase": "Prefill",
             "tier": "device_limit", "mode": "chunk8192", "mem_util": "0.90", "concurrency": 1,
@@ -315,7 +342,7 @@ def run_q4_shard(task: tuple):
             "tps_total": round(new_tps, 1), "scaled_486t_1p3x_tps_card": scaled_ref,
             "uniform_qps": round(qinfo["uniform_max_qps"], 3), "poisson_qps": round(qinfo["poisson_max_qps"], 3),
             "poisson_new_tps_card": round(p_new_tps, 1), "poisson_equiv_tps_card": round(p_equiv_tps, 1),
-            "poisson_p99_ms": round(qinfo["poisson_p99_ms"], 1), "notes": f"chunks={len(chunks)}",
+            "poisson_p99_ms": round(qinfo["poisson_p99_ms"], 1), "notes": row_notes,
         })
         if var_name in ("C8_std", "C4_std"):
             tot_bk = sum(bk.values())

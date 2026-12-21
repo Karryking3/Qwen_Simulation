@@ -1,0 +1,112 @@
+{
+  "d16": {
+    "layout": [
+      [
+        3,
+        16974,
+        112
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv_update:112": [
+        30,
+        7.234032869338988
+      ],
+      "linear_attn_fused_gdn_gating:112": [
+        30,
+        4.377528289798646
+      ],
+      "linear_attn_recurrent_gated_delta_rule:112": [
+        30,
+        141.66198356077075
+      ],
+      "linear_attn_gated_rmsnorm:112": [
+        30,
+        4.347005647607147
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:2688": [
+        40,
+        88.0792123451829
+      ],
+      "grouped_matmul_w4a8_mxfp:2688": [
+        40,
+        49.06378138810396
+      ],
+      "qsa_qk_norm_rope:336": [
+        10,
+        3.784937921911478
+      ],
+      "qsa_indexer_q_norm_rope:336": [
+        10,
+        2.2200977178290486
+      ],
+      "qsa_indexer_k_pool_cache:336": [
+        10,
+        2.0282670953311026
+      ],
+      "qsa_indexer:336": [
+        10,
+        48.01818989915773
+      ],
+      "qsa_sparse_attention:336": [
+        10,
+        75.7051731296815
+      ]
+    }
+  },
+  "d128": {
+    "layout": [
+      [
+        3,
+        131679,
+        27
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv_update:27": [
+        30,
+        3.2759119272232056
+      ],
+      "linear_attn_fused_gdn_gating:27": [
+        30,
+        2.573181750951335
+      ],
+      "linear_attn_recurrent_gated_delta_rule:27": [
+        30,
+        37.94529960840009
+      ],
+      "linear_attn_gated_rmsnorm:27": [
+        30,
+        2.565851223655045
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:648": [
+        40,
+        86.54853276209906
+      ],
+      "grouped_matmul_w4a8_mxfp:648": [
+        40,
+        46.382772906217724
+      ],
+      "qsa_qk_norm_rope:81": [
+        10,
+        2.4305184120312333
+      ],
+      "qsa_indexer_q_norm_rope:81": [
+        10,
+        2.053114490583539
+      ],
+      "qsa_indexer_k_pool_cache:81": [
+        10,
+        2.006841673894087
+      ],
+      "qsa_indexer:81": [
+        10,
+        84.96304930202314
+      ],
+      "qsa_sparse_attention:81": [
+        10,
+        68.50709333333333
+      ]
+    }
+  }
+}

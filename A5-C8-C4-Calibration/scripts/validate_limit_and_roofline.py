@@ -141,12 +141,9 @@ def run_limit_point(model_path: str, recipe: str, kv_bytes: float, tp: int, dp: 
             exec_ms += restore_ms
             buckets["QSA_PREP"] += restore_ms
         if num_dev > 1:
-            act_b = 0.53125 if recipe == "c4" else 1.03125
-            ep_quant_scale = (act_b + 2.0) / 4.0
-            ep_saved = buckets["COMM_EP"] * (1.0 - ep_quant_scale)
-            buckets["COMM_EP"] -= ep_saved
-            exec_ms -= ep_saved
-            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.50"))
+            # 32-core TP2/DP2/EP4 traces confirmed AllGather/ReduceScatter EP (no quantized Dispatch)
+            # and 0% / 0% EP/TP compute overlap. Default to serialized collectives unless explicitly overridden.
+            overlap_ratio = float(os.environ.get("TENSOR_CAST_PREFILL_COMM_OVERLAP", "0.0"))
             comm_total = buckets["COMM_EP"] + buckets["COMM_TP"]
             compute_ms = max(0.0, exec_ms - comm_total)
             comm_hidden = min(compute_ms, overlap_ratio * comm_total)
@@ -171,6 +168,14 @@ ANCHOR_CASES = [
 ]
 
 
+MEASURED_486T_32C_MS = {
+    # Direct 32-core 486T no-stack single-step span_ms references from Issue #8.
+    "Q4_P1_c0": 264.22,   # p16,2 repeat nostack span_ms=264.22025 (busy=258.62075)
+    "Q4_P1_c8K": 287.99,  # mean of p16,1 (282.30625) & p128,0 (293.6805) nostack span_ms (busy=277.472125)
+    "Q38_P1_c0": 414.35,  # 32C inferred 0/8192 single-chunk span_ms=414.35 (COMM_EP=70.98 + COMM_TP=35.44, 0%/0% overlap)
+}
+
+
 def build_anchor_comparison():
     rows = []
     for c in ANCHOR_CASES:
@@ -178,6 +183,8 @@ def build_anchor_comparison():
         lim_ms, bk = run_limit_point(m, rec, kvb, tp, dp, ep, nd, q, seq, b, dec, mtp, mp)
         scaled_ms = scale_measured_to_486t_us(meas_ms * 1000.0) / 1000.0
         headroom_pct = (scaled_ms / lim_ms - 1.0) * 100.0
+        m486 = MEASURED_486T_32C_MS.get(lbl)
+        headroom_486 = round((m486 / lim_ms - 1.0) * 100.0, 2) if m486 is not None else "-"
         top = "; ".join(f"{k}:{v:.2f}ms" for k, v in sorted(bk.items(), key=lambda x: -x[1])[:6])
         rows.append({
             "case": lbl,
@@ -192,16 +199,19 @@ def build_anchor_comparison():
             "scaled_486t_1p3x_ms": round(scaled_ms, 2),
             "limit_486t_sim_ms": round(lim_ms, 2),
             "sw_headroom_vs_limit_pct": round(headroom_pct, 2),
+            "measured_486t_32c_ms": round(m486, 2) if m486 is not None else "-",
+            "headroom_vs_486t_meas_pct": headroom_486,
             "top_buckets_486t_limit": top,
         })
     out = OUT_DIR / "anchor_3tier_comparison.csv"
     with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print("=== 3-TIER ANCHOR COMPARISON ===", flush=True)
     for r in rows:
-        print(f"  {r['case']:14s} | 425T_meas={r['measured_425t_28c_ms']:6.2f}ms -> x1.30={r['scaled_486t_1p3x_ms']:6.2f}ms | 486T_limit={r['limit_486t_sim_ms']:6.2f}ms (headroom {r['sw_headroom_vs_limit_pct']:+5.1f}%)", flush=True)
+        extra = f" | 32C_meas={r['measured_486t_32c_ms']}ms ({r['headroom_vs_486t_meas_pct']:+.2f}%)" if r["measured_486t_32c_ms"] != "-" else ""
+        print(f"  {r['case']:14s} | 425T_meas={r['measured_425t_28c_ms']:6.2f}ms -> x1.30={r['scaled_486t_1p3x_ms']:6.2f}ms | 486T_limit={r['limit_486t_sim_ms']:6.2f}ms (headroom {r['sw_headroom_vs_limit_pct']:+5.1f}%){extra}", flush=True)
 
 
 def build_operator_roofline_audit():

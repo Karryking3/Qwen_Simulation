@@ -7,7 +7,7 @@
 >
 > 保持实测采信率，同时取消额外 KV 复用、辅助算子融合和主干 EP 通信重叠，保留其余优化并重新寻优。达标场景的预计提升中位数从 **+34.8% 降至 +24.3%（纯 P）**、从 **+27.8% 降至 +15.3%（纯 D）**。这是压力测试情景，HC、GMM 仍按目标效率运行，不能当作保底值。
 
-[20 组贡献明细，含 TPS 和百分点](tables/decomposition_4_11.csv) · [两种采信率下的算子敏感性](tables/sensitivity_4_11.csv) · [4.10 同采信率](../comparison4_10/actual_mtp_4_10.csv) · [4.10 固定 75%](../comparison4_10/fixed_75_4_10.csv) · [4.9 工程估计](../rerun4_9/results/summary.csv)
+[20 组逐算子 MFU、MBU 与实测对照](utilization/data/README.md) · [20 组贡献明细，含 TPS 和百分点](tables/decomposition_4_11.csv) · [两种采信率下的算子敏感性](tables/sensitivity_4_11.csv) · [4.10 同采信率](../comparison4_10/actual_mtp_4_10.csv) · [4.10 固定 75%](../comparison4_10/fixed_75_4_10.csv) · [4.9 工程估计](../rerun4_9/results/summary.csv)
 
 ## 一、逐场景判断
 

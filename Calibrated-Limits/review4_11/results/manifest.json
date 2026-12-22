@@ -1,0 +1,23 @@
+{
+  "upstream": {
+    "manifest.json": "a35776fb0ded8f1d4aed1b9e0b0281cfa1180384d66dfa263bd9d32bc49f93c5",
+    "actual_mtp_4_10.csv": "87676c033d06915e1e8c99a6ade06fc2cfd5edf1e73caab97b23550a04f20301",
+    "fixed_75_4_10.csv": "4e2aa43c909300cdf752aa2701b5322a55fbfd4cf4106afa338da0d6bbf29d6e"
+  },
+  "counts": {
+    "bridge": 20,
+    "coalitions": 1280,
+    "matched_costs": 880,
+    "shape_check": 136,
+    "stress": 549,
+    "stress_layouts": 1905
+  },
+  "files": {
+    "bridge.csv": "25154e259a4b9925196f392c0aaa8cdf9a4afc75acb3afa66c1a5e2c01d4f7d6",
+    "coalitions.csv": "2de4697bf288af2e52232edfd373e58a173d0d46decd233c05be0a5ab213e86e",
+    "matched_costs.csv": "66a7c3350f46a078f6ab535ca4215e8cda33b6729f1500d8335d3e31a1d4e3c0",
+    "shape_check.csv": "c818c92771fbb8809127c23acdf849694a1fa328b1955cefc81cd685f9421e44",
+    "stress.csv": "a3c698f6f8a540d1e6e9f56e6d2e84fddcf03eac62829f25e3f93124760e12ec",
+    "stress_layouts.csv": "7955d0782ba280f6e124119b87243659780a425b9adcf27f105e27ae71020462"
+  }
+}

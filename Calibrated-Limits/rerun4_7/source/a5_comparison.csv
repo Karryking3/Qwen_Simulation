@@ -1,0 +1,3 @@
+﻿case,clients,requests,selected,cards,stable_group,tpot_ms,mtp,block_size,max_seqs_dp
+D16,160,640,480,4,9936.7,18.5,2,1792,128
+D128,160,640,480,4,5477.7,15.7,2,1792,128

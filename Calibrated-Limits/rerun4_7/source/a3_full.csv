@@ -1,0 +1,3 @@
+case,clients,requests,selected,tokens,selected_tokens,full_ms,left_ms,right_ms,stable_ms,full_group,stable_group,full_tpot_ms,stable_tpot_ms,late,late_first
+D16,165,660,495,675840,506880,105583.1417,16161.770,78095.352,61933.5817,6401.0219,8184.2513,17.5,17.6,165,43
+D128,164,656,492,671744,503808,116128.0337,14306.702,93254.152,78947.4505,5784.5120,6381.5614,17.7,17.8,164,50

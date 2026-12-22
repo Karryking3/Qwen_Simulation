@@ -1,0 +1,18 @@
+{
+  "hardware": "Ascend 950DT",
+  "sku_confirmed": false,
+  "kv_dtype": "mxfp8",
+  "block_tokens": 1152,
+  "pool_blocks": 3839,
+  "reserved_null": 1,
+  "mtp": 2,
+  "pp": 1,
+  "tp": 1,
+  "dp": 1,
+  "output": 1024,
+  "rr": 0,
+  "graph": "FULL_DECODE_ONLY",
+  "static_kernel": true,
+  "super_kernel": false,
+  "profile": false
+}

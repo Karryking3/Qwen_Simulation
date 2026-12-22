@@ -1,0 +1,16 @@
+case,clients,stage,avg_tpot_ms
+D16,54,base,19.80169
+D16,54,repeat,19.97092
+D16,54,repeat,19.70414
+D16,57,repeat,20.49051
+D16,57,repeat,20.19553
+D16,57,repeat,20.19282
+D16,60,probe,19.99898
+D16,60,repeat,20.16883
+D16,60,repeat,20.43452
+D16,60,repeat,20.29425
+D16,68,probe,21.55259
+D128,38,base,17.81648
+D128,38,repeat,17.84917
+D128,38,repeat,17.74840
+D128,48,probe,18.24956

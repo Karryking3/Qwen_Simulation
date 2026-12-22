@@ -1,0 +1,5 @@
+run,context,clients,dp,stable_t0,stable_t1,sample_t0,sample_t1,gen_start,gen_end,running_avg,running_peak,waiting_avg,kv_peak_pct,drafts_delta,draft_tokens_delta,accepted_tokens_delta
+A,16K,54,0,16552.753,75286.921,,,,,,,,,,,
+A,16K,54,1,16552.753,75286.921,,,,,,,,,,,
+B,128K,38,0,18155.961,59684.331,,,,,,,,,,,
+B,128K,38,1,18155.961,59684.331,,,,,,,,,,,

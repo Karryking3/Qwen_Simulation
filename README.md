@@ -9,8 +9,9 @@
 | Qwen3.8-Flash-Next | [四卡、单机 8 卡与双机 16 卡对比](Qwen3.8-flash-next/README.md#最终结果) · [全部 98 组结果](Qwen3.8-flash-next/results.md) | [逐层 MFU、MBU 和 Top 15](Qwen3.8-flash-next/layers/README.md) · [原始命令、日志与轨迹](Qwen3.8-flash-next/raw/pytorch210-and-audit.tar.gz) · [MoE 融合复核](Qwen3.8-flash-next/moe-fusion-audit.md) |
 | Qwen4-35B-A3B | [部署仿真与逐层报告](Qwen4-35b-a3b-Simulation/deployment/README.md) · [历史基线（含 H200 和 A3 单 die）](Qwen4-35b-a3b-Simulation/性能仿真.md) | [回放方法与假设](Qwen4-35b-a3b-Simulation/deployment/replay/README.md) · [950 历史压测与留出验证](Qwen4-35b-a3b-Simulation/deployment/replay/fit_cases.csv) · [逐层附件](Qwen4-35b-a3b-Simulation/deployment/layers/) |
 
-- [本地复算](#本地复算)只需 Python 3.9 及以上版本的标准库和 CPU，无需 GPU、NPU 或模型权重。
-- [重新仿真](#重新仿真)适用于更换硬件、模型或并行策略，需要另行准备 msModeling 和模型配置。
+- **4.11 快速入口**　[复算与重新仿真指南](Calibrated-Limits/GUIDE.md) · [算子定价](Calibrated-Limits/rerun4_9/README.md) · [贡献拆解与敏感性方法](Calibrated-Limits/review4_11/README.md)。4.11 的 A5 使用 486T 数据，未使用 1.30 折算。下方保留历次实验及其各自口径。
+- 复算 4.11 或在已有计算图上修改采信率、时延门槛和算子耗时，只需 Python 3.9 及以上版本的标准库和 CPU。历史部署与逐层结果见[本地复算](#本地复算)。
+- 重新生成 TensorCast 图需要 msModeling 和模型配置。4.11 采用[固定的四组采样计划](Calibrated-Limits/GUIDE.md#重新生成计算图)。独立的吞吐优化器示例见[重新仿真](#重新仿真)。
 
 ## 2026-12-18 Ascend A5 486T 32C 极限性能仿真与 425T (`×1.30`) 对照 (C8 / C4)
 
@@ -48,12 +49,26 @@
 
 ## 本地复算
 
-在终端克隆仓库。以下两组命令均从仓库根目录执行，输出写入临时副本，保留原始文件。
+在终端克隆仓库。下方各示例均从仓库根目录开始。
 
 ```bash
-git clone https://gitcode.com/yuyinkai1/MindStudio-Modeling_1120
+git clone https://github.com/Karryking3/Qwen_Simulation.git
 cd Qwen_Simulation
 ```
+
+### 4.11 工程极限复算与新仿真
+
+以下命令依次重建 4.9 至 4.11 的数据表，再将 Qwen4 A3 纯 D 16K 的 MTP 采信率改成 80% 重新搜索。每次指定新目录，避免覆盖归档。
+
+```bash
+work=$(mktemp -d)
+python3 -B Calibrated-Limits/reproduce.py --out "$work/replay"
+python3 -B Calibrated-Limits/simulate.py --model Q4 --platform A3 --case D1 --mtp 0.80 --out "$work/d80"
+cat "$work/d80/summary.csv"
+echo "$work"
+```
+
+复算检查 32 张 CSV。新仿真的示例结果约为 6,879 stable 输出 TPS/卡、129 个客户端。参数、单位、其他算子情景和建图步骤见[完整指南](Calibrated-Limits/GUIDE.md)。
 
 ### Qwen4 复算并发与吞吐
 

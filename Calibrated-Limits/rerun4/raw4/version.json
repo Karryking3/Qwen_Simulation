@@ -1,0 +1,8 @@
+{
+  "python": "3.12.13",
+  "files": {
+    "graph_a3.py": "e1dd552a651cabe27179d3892072194faa855e80fe548aa678b5e5bfcef873c6",
+    "graph_a5.py": "a8829c55ecbc5a08695e0510d89dc2bd2d80c1176303513873d78e5a6abd4fa6",
+    "scan.py": "f53baa4d90806914148857cc643ee310b4c1e704c9cd2fa70757dc28025b5ca8"
+  }
+}

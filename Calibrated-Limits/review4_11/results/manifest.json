@@ -1,6 +1,6 @@
 {
   "upstream": {
-    "manifest.json": "a35776fb0ded8f1d4aed1b9e0b0281cfa1180384d66dfa263bd9d32bc49f93c5",
+    "manifest.json": "8b78ad0872bef5c1b2b3606f2a8f2cb520ba415a48b2b11847e1f4e1c22ef59b",
     "actual_mtp_4_10.csv": "87676c033d06915e1e8c99a6ade06fc2cfd5edf1e73caab97b23550a04f20301",
     "fixed_75_4_10.csv": "4e2aa43c909300cdf752aa2701b5322a55fbfd4cf4106afa338da0d6bbf29d6e"
   },

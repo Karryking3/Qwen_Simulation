@@ -1,3 +1,11 @@
+# [最新报告 · 按纯 P / 纯 D 的 Top16 目标重算 20 个场景](standard/README.md)
+
+[同率与固定 75% 服务明细](standard/data/service.csv) · [逐项算子表](standard/data/top16.csv) · [上一轮复盘](standard/QA-retrospective.md)
+
+下方保留历史局部优化情景，供追溯。它仅检查了旧表预筛出的 21 个目标，不能用于回答全量 Top16 的目标吞吐问题。
+
+---
+
 # E2E-Top16 端到端仿真优化复算与终审报告
 
 > 覆盖规模：**20 组场景**（4 个模型×硬件组合）｜ 快速跳转：[关键摘要](#关键摘要) ｜ [20 组可点击总表](#20-组可点击总表) ｜ 组合索引：[Qwen4-35B-A3B × A3](#combo-1) ｜ [Qwen4-35B-A3B × A5](#combo-2) ｜ [Qwen3.8-Flash-Next × A3](#combo-3) ｜ [Qwen3.8-Flash-Next × A5](#combo-4)

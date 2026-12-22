@@ -1,0 +1,527 @@
+{
+  "graph_rows": 177272,
+  "priced_graph_rows": 177272,
+  "states": {
+    "按目标缩短": 264,
+    "基准已满足": 50,
+    "不可判": 6
+  },
+  "sources": {
+    "historical profiling": 180,
+    "independent model ranking": 140
+  },
+  "rules": {
+    "计算受限": 100,
+    "访存受限": 32,
+    "Vector ×1.5": 87,
+    "MBU 80%": 95,
+    "未匹配服务节点": 6
+  },
+  "both_low": 0,
+  "exceptions": [
+    {
+      "case_id": "Q4-A3-P1",
+      "rank": "2",
+      "node": "QSA",
+      "status": "基准已满足",
+      "rule": "访存受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal; P compute term sums Cube and mixed-vector peak time at 75%; engineering retains calibrated pipe"
+    },
+    {
+      "case_id": "Q4-A3-P1",
+      "rank": "8",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A3-P2",
+      "rank": "15",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A3-P3",
+      "rank": "14",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A3-D1",
+      "rank": "5",
+      "node": "GDN_commit",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "4",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "5",
+      "node": "GDN",
+      "status": "基准已满足",
+      "rule": "访存受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal; P compute term sums Cube and mixed-vector peak time at 75%; engineering retains calibrated pipe"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "6",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "8",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "9",
+      "node": "",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "11",
+      "node": "Shared_up",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "12",
+      "node": "QSA_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "13",
+      "node": "Router",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "14",
+      "node": "Shared_down",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P1",
+      "rank": "15",
+      "node": "Index_proj",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "5",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "6",
+      "node": "GDN",
+      "status": "基准已满足",
+      "rule": "访存受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal; P compute term sums Cube and mixed-vector peak time at 75%; engineering retains calibrated pipe"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "7",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "12",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "13",
+      "node": "",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "14",
+      "node": "Shared_up",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "15",
+      "node": "QSA_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P2",
+      "rank": "16",
+      "node": "Router",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "5",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "6",
+      "node": "GDN",
+      "status": "基准已满足",
+      "rule": "访存受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal; P compute term sums Cube and mixed-vector peak time at 75%; engineering retains calibrated pipe"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "7",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "9",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "10",
+      "node": "",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "11",
+      "node": "Shared_up",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "12",
+      "node": "QSA_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "13",
+      "node": "Router",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "14",
+      "node": "Shared_down",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-P3",
+      "rank": "15",
+      "node": "Index_proj",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-D1",
+      "rank": "6",
+      "node": "GMM1",
+      "status": "基准已满足",
+      "rule": "MBU 80%",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-D1",
+      "rank": "11",
+      "node": "GMM2",
+      "status": "基准已满足",
+      "rule": "MBU 80%",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-D2",
+      "rank": "1",
+      "node": "GMM1",
+      "status": "基准已满足",
+      "rule": "MBU 80%",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q4-A5-D2",
+      "rank": "9",
+      "node": "GDN_commit",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q4-A5-D2",
+      "rank": "14",
+      "node": "",
+      "status": "不可判",
+      "rule": "未匹配服务节点",
+      "both_low": false,
+      "reason": null
+    },
+    {
+      "case_id": "Q38-A3-P1",
+      "rank": "6",
+      "node": "QSA",
+      "status": "基准已满足",
+      "rule": "访存受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal; P compute term sums Cube and mixed-vector peak time at 75%; engineering retains calibrated pipe"
+    },
+    {
+      "case_id": "Q38-A3-P1",
+      "rank": "11",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A3-P2",
+      "rank": "12",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A3-P3",
+      "rank": "12",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P1",
+      "rank": "5",
+      "node": "PLE",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P1",
+      "rank": "9",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P1",
+      "rank": "13",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P1",
+      "rank": "14",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P1",
+      "rank": "15",
+      "node": "Shared_up",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P2",
+      "rank": "6",
+      "node": "PLE",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P2",
+      "rank": "9",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P2",
+      "rank": "13",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P2",
+      "rank": "14",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P2",
+      "rank": "15",
+      "node": "Shared_up",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P3",
+      "rank": "5",
+      "node": "GDN_in",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P3",
+      "rank": "7",
+      "node": "GDN_out",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-P3",
+      "rank": "16",
+      "node": "QKV",
+      "status": "基准已满足",
+      "rule": "计算受限",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    },
+    {
+      "case_id": "Q38-A5-D1",
+      "rank": "6",
+      "node": "GMM1",
+      "status": "基准已满足",
+      "rule": "MBU 80%",
+      "both_low": false,
+      "reason": "graph-identity same-case shape transfer; simulated ideal"
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 这个项目用推理性能仿真评估 Qwen 模型在昇腾 A3、A5（950DT）和 NVIDIA H20、H200 上的部署方案。给定上下文长度、显存预算和时延目标，比较不同并行策略能承载的并发和吞吐，再通过逐层耗时、算子调用和带宽利用率定位瓶颈。
 
+[双模型 A3/A5 全 20 组吞吐、4.10 与 4.12 目标对比、Top16 算子 MFU 和 MBU](team_matrix20/)
+
 | 模型 | 先看结果 | 复核数据 |
 |---|---|---|
 | **Qwen4 与 Qwen3.8 工程极限 4.11** | [A3 752T、A5 486T 的 20 组实测对比与算子效率审查](Calibrated-Limits/review4_11/REVIEW.md) | [逐算子 MFU、MBU 与实测对照](Calibrated-Limits/review4_11/utilization/data/) · [原布局 20 组对比与 Qwen4 A3 纯 D 校准](Calibrated-Limits/review4_11/utilization/profile_only/data/README.md) · [计算公式与手算示例](Calibrated-Limits/review4_11/utilization/FORMULAS.md) · [提升拆解](Calibrated-Limits/review4_11/tables/decomposition_4_11.csv) · [两种 MTP 采信率下的敏感性](Calibrated-Limits/review4_11/tables/sensitivity_4_11.csv) · [逐项复核数据](Calibrated-Limits/review4_11/results/) |

@@ -1,0 +1,33 @@
+{
+  "inputs": {
+    "manifest.json": "8b78ad0872bef5c1b2b3606f2a8f2cb520ba415a48b2b11847e1f4e1c22ef59b",
+    "actual_mtp_4_10.csv": "87676c033d06915e1e8c99a6ade06fc2cfd5edf1e73caab97b23550a04f20301",
+    "fixed_75_4_10.csv": "4e2aa43c909300cdf752aa2701b5322a55fbfd4cf4106afa338da0d6bbf29d6e"
+  },
+  "code": {
+    "review4_11/bridge.py": "19c693d6f6ef306bcde6af2297dbe8c234e75cfbe999b45be3d84684979b0b2e",
+    "review4_11/stress.py": "5d8f737aea5cbb459ec715c2eb318b531a592ee5a057bdaaef25a21c15cd532e",
+    "rerun4_12/run412.py": "1b83334cd7a388d3fcbd2d2b7c71c5b12deb022c8a652d598833acf1911fe5ca",
+    "rerun4_12/paired.py": "37a7cc31eb41555b8d73b626683eb840149f2e3dad4c42286db2e71cfe51e72a"
+  },
+  "counts": {
+    "summary": 28,
+    "candidates": 1008,
+    "matrix_samples": 51,
+    "calibration": 25,
+    "fixed_load": 28,
+    "other_loads": 8,
+    "decode_curve": 9592,
+    "cross_run": 2
+  },
+  "files": {
+    "calibration.csv": "136b162c484b68497ddfdf5b273f927a35565c6da2b57b346402e6b5ca284013",
+    "candidates.csv": "7fd326de76aa25e95f62dfa4291ba2b32d32ea9ace561e1f3c727d27c1b1abea",
+    "cross_run.csv": "fc58027a695d41a15316822f1769ec61e3fb87ea84042f8841445d0d03db655c",
+    "decode_curve.csv": "db4efd935469651af4a7db116be839894af95720ce9b6d2428f239d568094a6c",
+    "fixed_load.csv": "25a0614597ea6c9936ae1204c01ebde6730e75f228d2fca9b5d3e33069a46d0f",
+    "matrix_samples.csv": "a08aeb9433cd3c22d5b9ee5aa1f67377ec19a344908e77197c5560facf99321a",
+    "other_loads.csv": "9ccd27cd5671cd0dffa493f4a430046a29b96fba1c3287cf6cb8bf46aad3d193",
+    "summary.csv": "e4ba71f0aaec8229760ce0c28ec29e0a059c4ddffd7d424046fcc47389870501"
+  }
+}

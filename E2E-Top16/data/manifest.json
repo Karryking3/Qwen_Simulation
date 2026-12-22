@@ -1,0 +1,40 @@
+{
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "upstream": {
+    "manifest.json": "8b78ad0872bef5c1b2b3606f2a8f2cb520ba415a48b2b11847e1f4e1c22ef59b",
+    "actual_mtp_4_10.csv": "87676c033d06915e1e8c99a6ade06fc2cfd5edf1e73caab97b23550a04f20301",
+    "fixed_75_4_10.csv": "4e2aa43c909300cdf752aa2701b5322a55fbfd4cf4106afa338da0d6bbf29d6e"
+  },
+  "inputs": {
+    "run412.py": "1b83334cd7a388d3fcbd2d2b7c71c5b12deb022c8a652d598833acf1911fe5ca",
+    "paired.py": "37a7cc31eb41555b8d73b626683eb840149f2e3dad4c42286db2e71cfe51e72a",
+    "summary.csv": "e4ba71f0aaec8229760ce0c28ec29e0a059c4ddffd7d424046fcc47389870501",
+    "replay.py": "fa7ab023ecb5be5ba4f4b906a297b6af63457010bed0b1d1370eef336049a2c3",
+    "targets.py": "91b06ecd6f2a7af0ab7a704394f0981f4c81c8151402b7fdadc88e45980ad01c",
+    "hc19731.csv": "0dc0a8fd884040606f990657b63fe0d2b0d89ed5c6264246d1d5640873c8dbd8",
+    "top16.csv": "91f56268a8e1beb30514a5c7c31b5302bf78293fafe68dcf582198a7d6683261"
+  },
+  "counts": {
+    "service": 40,
+    "candidates": 696,
+    "decode_curve": 38368,
+    "fixed_load": 160,
+    "hc_mapping": 1026,
+    "top16": 320,
+    "target_verdicts": 21,
+    "target_mapping": 106,
+    "case_coverage": 40
+  },
+  "outputs": {
+    "archive-dependencies.json": "f744c9f30346f81d613a1356c00e93101e49816f49b9b303ecd215ba4015407e",
+    "candidates.csv": "cb6018e1c009a4061f90bda86d28ce770e629027d247dd887837e9048cbfe1a4",
+    "case_coverage.csv": "0f4ca2af5957034365e668bf831e0061970d7eab7b9506baabba680c66701798",
+    "decode_curve.csv": "a353837bfed51c497355ad2252bda9b77adffcd04c820d1370214c13baca8976",
+    "fixed_load.csv": "3f40163cc375dc02e1953a1a3b0e4a594fa4dd03208377079b1888a54d55b195",
+    "hc_mapping.csv": "8dbee993a7c8f6c48b34ee2746faade89133bd7857bc8aaaa6839daf4d50f3e5",
+    "service.csv": "390ec12c0e66375019fef62603a520d8acae12a62be9d6aa11a01d5f4d2a43ef",
+    "target_mapping.csv": "8f428d0f83164ddd1a1bbb7182245a90f2ac43c3cf1684608016543b20e753d2",
+    "target_verdicts.csv": "d10f68a8f1a77fb438fce62afb1301e62d41610eb01a3fcfa2797b587464ba7e",
+    "top16.csv": "28a38d7c5e9d45b7d00765f465e567815391dc8cd8c74f63e76d8c44a2526fa2"
+  }
+}

@@ -1,0 +1,7 @@
+# Rebuilt from the repository with rebuild.py
+/A3-Qwen4-Calibration/
+/A5-C8-C4-Calibration/
+/Qwen4-35b-a3b-Simulation/
+/Calibrated-Limits/*
+!/Calibrated-Limits/rerun4_12/
+__pycache__/

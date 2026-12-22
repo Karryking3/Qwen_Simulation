@@ -1,0 +1,104 @@
+[
+  {
+    "q": 4,
+    "seq": 16896,
+    "batch": 32,
+    "events": {
+      "linear_attn_causal_conv_update:32": [
+        30,
+        8.022552649180096
+      ],
+      "linear_attn_fused_gdn_gating:32": [
+        30,
+        5.019158612005412
+      ],
+      "linear_attn_recurrent_gated_delta_rule:32": [
+        30,
+        136.15350157022476
+      ],
+      "linear_attn_gated_rmsnorm:32": [
+        30,
+        4.980474770690004
+      ],
+      "grouped_matmul_quant_int4_swiglu:1044": [
+        40,
+        135.69567709559732
+      ],
+      "grouped_matmul_quant_int4:1044": [
+        40,
+        74.1333146581504
+      ],
+      "qsa_qk_norm_rope:128": [
+        10,
+        4.267188392579555
+      ],
+      "qsa_indexer_q_norm_rope:128": [
+        10,
+        2.279639304305116
+      ],
+      "qsa_indexer_k_pool_cache:128": [
+        10,
+        2.0358947242299714
+      ],
+      "qsa_indexer:128": [
+        10,
+        48.432131254424654
+      ],
+      "qsa_sparse_attention:128": [
+        10,
+        70.84596121683717
+      ]
+    }
+  },
+  {
+    "q": 4,
+    "seq": 131584,
+    "batch": 24,
+    "events": {
+      "linear_attn_causal_conv_update:24": [
+        30,
+        6.532436529795329
+      ],
+      "linear_attn_fused_gdn_gating:24": [
+        30,
+        4.264399275494118
+      ],
+      "linear_attn_recurrent_gated_delta_rule:24": [
+        30,
+        103.36512617766857
+      ],
+      "linear_attn_gated_rmsnorm:24": [
+        30,
+        4.2354167109976215
+      ],
+      "grouped_matmul_quant_int4_swiglu:786": [
+        40,
+        134.94382056300918
+      ],
+      "grouped_matmul_quant_int4:786": [
+        40,
+        73.0060187126704
+      ],
+      "qsa_qk_norm_rope:96": [
+        10,
+        3.7006338263551393
+      ],
+      "qsa_indexer_q_norm_rope:96": [
+        10,
+        2.2097901112089553
+      ],
+      "qsa_indexer_k_pool_cache:96": [
+        10,
+        2.0269210431724787
+      ],
+      "qsa_indexer:96": [
+        10,
+        256.78414944093674
+      ],
+      "qsa_sparse_attention:96": [
+        10,
+        123.66671110057504
+      ]
+    }
+  }
+]

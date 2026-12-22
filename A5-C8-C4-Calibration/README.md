@@ -1,5 +1,7 @@
 # Ascend A5 (`ATLAS_950_486T_96G`) 486T 32 核极限性能仿真与 425T / 486T 实测对照（C8 / C4）
 
+> 复核 Qwen4 的 486T 实测时，使用[无栈计时](MEASURED_486T_NOSTACK.md)和[校准参数](data/486t_nostack/profile.json)估算算子耗时，使用[带栈采样](MEASURED_486T.md)区分主干与草稿调用。覆盖 P16、P128、P90、D16 和 D128，仅适用于 32 核 W4A8C8。
+
 本目录记录对 `Qwen4-35B-A3B` 与 `Qwen3.8-Flash-Next` 在 **Ascend A5 `486T 32 核`（`ATLAS_950_486T_96G`）** 下的**极限性能（Limit-Performance）**仿真结果、与早期 engineering 样机 **`425T 28 核`**（按 `×1.30` 折算）及 **Issue #8 回传的 32 核 `486T` 无栈直测摘要** 的对照，以及逐算子硬件 Roofline 下界审计。
 
 > **核心原则与已完成的实测纠偏（回应 [Issue #6](https://github.com/Karryking3/Qwen_Simulation/issues/6) · [Issue #7](https://github.com/Karryking3/Qwen_Simulation/issues/7) · [Issue #8](https://github.com/Karryking3/Qwen_Simulation/issues/8)）**

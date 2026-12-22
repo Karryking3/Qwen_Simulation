@@ -1,0 +1,9 @@
+case,op,source,main,draft1,draft2,main_us,draft_us,extra_vs_main_pct
+p16,GroupedMatmul,aclnn_stack,240,6,0,73720.089313,1813.931437,2.460566
+p16,GenericBlockSparseAttention,aclnn_stack,30,3,0,82835.050562,7640.288875,9.223498
+p128,GroupedMatmul,aclnn_stack,320,8,0,96932.929531,2432.233281,2.509192
+p128,GenericBlockSparseAttention,aclnn_stack,40,4,0,165441.440812,16225.972531,9.807683
+d16,GroupedMatmul,graph_replay,320,8,8,23837.78375,1094.05425,4.58958
+d16,GenericBlockSparseAttention,graph_replay,40,4,4,31695.05975,4565.805688,14.405418
+d128,GroupedMatmul,graph_replay,320,8,8,18936.837344,857.149625,4.526361
+d128,GenericBlockSparseAttention,graph_replay,40,4,4,9603.562656,1531.222563,15.944318

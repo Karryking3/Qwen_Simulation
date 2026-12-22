@@ -1,0 +1,517 @@
+{
+  "p8192": {
+    "layout": [
+      [
+        8192,
+        8192,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        581.888837814331
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        107.66915069223614
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        653.0660859259259
+      ]
+    }
+  },
+  "p16384": {
+    "layout": [
+      [
+        8192,
+        16384,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        203.1857394639519
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "p24576": {
+    "layout": [
+      [
+        8192,
+        24576,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        298.70232823566766
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "p32768": {
+    "layout": [
+      [
+        8192,
+        32768,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        394.2189170073834
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "p40960": {
+    "layout": [
+      [
+        8192,
+        40960,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        489.7355057790992
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "mixed0": {
+    "layout": [
+      [
+        512,
+        131072,
+        1
+      ],
+      [
+        7680,
+        127488,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        1503.623760198825
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "mixed1": {
+    "layout": [
+      [
+        3072,
+        130560,
+        1
+      ],
+      [
+        4608,
+        121344,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        73.54420018196106
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        56.34270860860124
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        548.9665848016739
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        55.644253057427704
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:61440": [
+        40,
+        341.8643234482266
+      ],
+      "grouped_matmul_w4a8_mxfp:61440": [
+        40,
+        170.50933703275527
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        42.792219806462526
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        7.029214662499724
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        2.646105036139488
+      ],
+      "qsa_indexer:7680": [
+        10,
+        1380.8661134488648
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        699.3807209876543
+      ]
+    }
+  },
+  "mixed2": {
+    "layout": [
+      [
+        512,
+        131072,
+        1
+      ],
+      [
+        7680,
+        129024,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        78.31257176399231
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        59.965553423855454
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        582.484884262085
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        59.22053174395114
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:65536": [
+        40,
+        364.32194501144176
+      ],
+      "grouped_matmul_w4a8_mxfp:65536": [
+        40,
+        181.54329283493897
+      ],
+      "qsa_qk_norm_rope:8192": [
+        10,
+        45.511681724339724
+      ],
+      "qsa_indexer_q_norm_rope:8192": [
+        10,
+        7.364490789361296
+      ],
+      "qsa_indexer_k_pool_cache:8192": [
+        10,
+        2.689178705215454
+      ],
+      "qsa_indexer:8192": [
+        10,
+        1520.4155062191421
+      ],
+      "qsa_sparse_attention:8192": [
+        10,
+        745.6727690534981
+      ]
+    }
+  },
+  "mixed3": {
+    "layout": [
+      [
+        1536,
+        130560,
+        1
+      ],
+      [
+        6144,
+        122880,
+        1
+      ]
+    ],
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        73.54420018196106
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        56.34270860860124
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        548.9665848016739
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        55.644253057427704
+      ],
+      "grouped_matmul_w4a8_mxfp_swiglu_quant:61440": [
+        40,
+        341.8643234482266
+      ],
+      "grouped_matmul_w4a8_mxfp:61440": [
+        40,
+        170.50933703275527
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        42.792219806462526
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        7.029214662499724
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        2.646105036139488
+      ],
+      "qsa_indexer:7680": [
+        10,
+        1374.1885305888718
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        699.3807209876543
+      ]
+    }
+  }
+}

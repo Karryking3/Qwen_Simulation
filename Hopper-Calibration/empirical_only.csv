@@ -1,0 +1,5 @@
+﻿source,op,calibration,train_us,test_us,pct
+6,GMM1,same_shape_only,65.138,64.12125,1.5856678
+6,GMM2,same_shape_only,36.433,35.8885,1.5171991
+10,GMM1,same_shape_only,78.67575,66.89925,17.6033364
+10,GMM2,same_shape_only,40.29,35.514,13.4482176

@@ -1,5 +1,7 @@
 # Ascend A5 (`ATLAS_950_486T_96G`) 极限性能仿真与 425T / 486T 实测审计报告（C8 / C4）
 
+> 复核 Qwen4 的 486T 实测时，使用[无栈计时](MEASURED_486T_NOSTACK.md)和[校准参数](data/486t_nostack/profile.json)估算算子耗时，使用[带栈采样](MEASURED_486T.md)区分主干与草稿调用。覆盖 P16、P128、P90、D16 和 D128，仅适用于 32 核 W4A8C8。
+
 ## 1. 仿真口径与基于 Issue #8 32 核实测的纠偏说明
 
 - 源码同步：[`Erkong/MindStudio-Modeling_1120`](https://gitcode.com/Erkong/MindStudio-Modeling_1120) `3278eebd`（已完整同步上游 `Ascend/msmodeling` `90b9c902`、`08470f82` `HBM_TB_S = 4 TiB/s` 及 `#802` QSA Indexer 无条件 TP 复制）。零全局 `@register_op_estimator(..., override=True)` 效率补丁。
@@ -71,6 +73,10 @@
 ### 核心审计结论
 - 修正 `HBM_TB_S = 4 * 1024**4 / 1e12` 后，全部 30 组算子达成率严格位于 `100%` 以内：`Q4 D/16384 GMM1+GMM2` 由 `107.3%` 回落至 **`97.6%`**，`Q4 D/131072` 为 **`85.7%`**，`Q38 D/16384` 为 **`77.5%`**。
 - 核心软件优化空间集中在 `GDN`（`7.6%–17.5%`）、`IndexScore`（`8.1%–18.7%`）、`QSA`（`4.3%–27.8%`）与 `HC`（`1.0%–6.4%`）。
+
+按 96 GiB HBM、4 TiB/s（约 4.398 TB/s）的配置计算，Q4 D/16384 的 GMM1+GMM2 冷读参考从 112.32 µs 调整到 102.16 µs，实测仍为 104.71 µs。带宽单位修正可以解释原表的超峰值现象，单凭这组时长无法推断 L2 命中率。
+
+历史表按累计时长和平均层数计算。GDN、QSA、IndexScore 和 HC 还包含向量计算、数据重排或融合开销，表中比例只适合比较趋势。
 
 ---
 

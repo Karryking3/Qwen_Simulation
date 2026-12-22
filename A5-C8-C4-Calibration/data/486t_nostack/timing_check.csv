@@ -1,0 +1,5 @@
+case,phase,batch,eligible_intervals,estimated_steps,total_seconds,estimated_step_ms
+d16,before,111,27,137.0,6.75191,49.284015
+d16,after,111,30,151.0,7.501982,49.682
+d128,before,27,44,449.0,11.002815,24.505156
+d128,after,27,52,517.0,13.003329,25.151506

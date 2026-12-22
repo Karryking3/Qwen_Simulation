@@ -1,0 +1,6 @@
+case,with_stack,metrics,aic,aiv,mhz,torch_npu,cann,kernels,nt,requests,concurrency,prefix_hit,stop_warning,generated_start,generated_end,commit_tokens,seq_est,with_modules,nonempty_stacks,verified_members,events,cpu_ops,host_device,matched_events,max_csv_trace_delta_us,zero_range_drops
+p16,False,ACL_AICORE_PIPE_UTILIZATION,32,64,1650,2.13.x,9.3.x,5688,16384,444,111,0.0,True,,,,,False,0,147,172659,53607,13299,1814,0.000969,34
+p128,False,ACL_AICORE_PIPE_UTILIZATION,32,64,1650,2.13.x,9.3.x,7608,131072,80,20,0.0,True,,,,,False,0,151,228889,70760,17604,2448,0.000969,45
+p90,False,ACL_AICORE_PIPE_UTILIZATION,32,64,1650,2.13.x,9.3.x,7749,131072,200,50,0.890625,True,,,,,False,0,149,225172,72465,18042,2448,0.000969,45
+d16,False,ACL_AICORE_PIPE_UTILIZATION,32,64,1650,2.13.x,9.3.x,7836,16384,444,111,0.9375,True,584.333333,594.927928,2.648649,16974,False,0,172,67705,12400,9684,2448,0.000969,5
+d128,False,ACL_AICORE_PIPE_UTILIZATION,32,64,1650,2.13.x,9.3.x,7740,131072,108,27,0.996094,True,601.666667,612.925926,2.814815,131679,False,0,164,65076,11164,9516,2448,0.000969,5

@@ -1,0 +1,308 @@
+[
+  {
+    "q": 7680,
+    "seq": 15360,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        240.48066727320355
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        183.14236202867082
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        1724.8886160055797
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        180.81417685809237
+      ],
+      "grouped_matmul_quant_int4_swiglu:61440": [
+        40,
+        578.570202774247
+      ],
+      "grouped_matmul_quant_int4:61440": [
+        40,
+        402.59712914625806
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        137.97406602154177
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        18.764048874999087
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        4.386514097452163
+      ],
+      "qsa_indexer:7680": [
+        10,
+        587.0775337876208
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        1144.119878236937
+      ]
+    }
+  },
+  {
+    "q": 896,
+    "seq": 16256,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        29.877589066823326
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        23.13338268827647
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        244.4970565040906
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        22.861868203307193
+      ],
+      "grouped_matmul_quant_int4_swiglu:7168": [
+        40,
+        281.1953510344029
+      ],
+      "grouped_matmul_quant_int4:7168": [
+        40,
+        165.46299909551936
+      ],
+      "qsa_qk_norm_rope:896": [
+        10,
+        17.864497981965542
+      ],
+      "qsa_indexer_q_norm_rope:896": [
+        10,
+        3.956019938612978
+      ],
+      "qsa_indexer_k_pool_cache:896": [
+        10,
+        2.2784266447027526
+      ],
+      "qsa_indexer:896": [
+        10,
+        77.58981137662583
+      ],
+      "qsa_sparse_attention:896": [
+        10,
+        139.63529739965452
+      ]
+    }
+  },
+  {
+    "q": 127,
+    "seq": 16383,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        6.004687070846557
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        4.995572382739435
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        76.8743332172744
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        4.957191706324617
+      ],
+      "grouped_matmul_quant_int4_swiglu:1016": [
+        40,
+        263.26736115656485
+      ],
+      "grouped_matmul_quant_int4:1016": [
+        40,
+        138.58267096919008
+      ],
+      "qsa_qk_norm_rope:127": [
+        10,
+        4.249483562385042
+      ],
+      "qsa_indexer_q_norm_rope:127": [
+        10,
+        2.277456517020861
+      ],
+      "qsa_indexer_k_pool_cache:127": [
+        10,
+        2.0395251239145487
+      ],
+      "qsa_indexer:127": [
+        10,
+        16.220511926997766
+      ],
+      "qsa_sparse_attention:127": [
+        10,
+        52.01725326109833
+      ]
+    }
+  },
+  {
+    "q": 7680,
+    "seq": 46080,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        240.48066727320355
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        183.14236202867082
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        1724.8886160055797
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        180.81417685809237
+      ],
+      "grouped_matmul_quant_int4_swiglu:61440": [
+        40,
+        578.570202774247
+      ],
+      "grouped_matmul_quant_int4:61440": [
+        40,
+        402.59712914625806
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        137.97406602154177
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        18.764048874999087
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        4.386514097452163
+      ],
+      "qsa_indexer:7680": [
+        10,
+        1706.5290874648297
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        1144.119878236937
+      ]
+    }
+  },
+  {
+    "q": 7680,
+    "seq": 53760,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        240.48066727320355
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        183.14236202867082
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        1724.8886160055797
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        180.81417685809237
+      ],
+      "grouped_matmul_quant_int4_swiglu:61440": [
+        40,
+        578.570202774247
+      ],
+      "grouped_matmul_quant_int4:61440": [
+        40,
+        402.59712914625806
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        137.97406602154177
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        18.764048874999087
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        4.386514097452163
+      ],
+      "qsa_indexer:7680": [
+        10,
+        1986.3919758841316
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        1144.119878236937
+      ]
+    }
+  },
+  {
+    "q": 7680,
+    "seq": 61440,
+    "batch": 1,
+    "events": {
+      "linear_attn_causal_conv:1": [
+        30,
+        240.48066727320355
+      ],
+      "linear_attn_fused_gdn_gating:1": [
+        30,
+        183.14236202867082
+      ],
+      "linear_attn_chunk_gated_delta_rule:1": [
+        30,
+        1724.8886160055797
+      ],
+      "linear_attn_gated_rmsnorm:1": [
+        30,
+        180.81417685809237
+      ],
+      "grouped_matmul_quant_int4_swiglu:61440": [
+        40,
+        578.570202774247
+      ],
+      "grouped_matmul_quant_int4:61440": [
+        40,
+        402.59712914625806
+      ],
+      "qsa_qk_norm_rope:7680": [
+        10,
+        137.97406602154177
+      ],
+      "qsa_indexer_q_norm_rope:7680": [
+        10,
+        18.764048874999087
+      ],
+      "qsa_indexer_k_pool_cache:7680": [
+        10,
+        4.386514097452163
+      ],
+      "qsa_indexer:7680": [
+        10,
+        2266.254864303434
+      ],
+      "qsa_sparse_attention:7680": [
+        10,
+        1144.119878236937
+      ]
+    }
+  }
+]

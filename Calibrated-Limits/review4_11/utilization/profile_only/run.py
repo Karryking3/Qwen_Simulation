@@ -137,8 +137,14 @@ def run(out):
         forecasts[c]=forecast(c,int(r['clients']),int(r['n']),float(r['rr']),float(r['rate']) if r['rate'] else None)
     assert set(forecasts)==set(CASES)
     rows=[]
+    archive=HERE.parent/'qwen4_a3_decode/data'
+    windows={case(x):x for x in ds.read(archive/'window.csv')}
+    services={case(x):x for x in ds.read(archive/'service.csv')}
+    diagnostic={case(x):x for x in ds.read(archive/'dispersion.csv') if x['scenario']=='relative_from_trace'}
+    assert set(windows)==set(services)==set(diagnostic)=={('Q4','A3',t) for t in ('D1','D2')}
     lines=['# 原布局、原并发的 profiling 外推结果','','[方法与限制](../README.md) · [完整结果](comparison.csv) · [算子来源](operators.csv)','',
            'P 为原 RR 下的输入 TPS/卡和平均 TTFT。D 为同步四轮假设下的模拟 stable 输出 TPS/卡和 TPOT。设备列为持续吞吐。时延单位为 ms。无本场景样本的行完全依赖其他场景外推。所有行均有缺项估算。','',
+           '**Qwen4 A3 纯 D 两行按「原模拟 → 校准后」显示**，依次对比 stable TPS、相对实测差异和 TPOT。校准后使用历史首 token 等待、补发间隔和动态活跃并发。设备 TPS 和表后统计仍取原模拟。详见[校准方法](../../qwen4_a3_decode/README.md)。','',
            '|场景|并发|MTP 采信率|本场景算子样本|实测 TPS|模拟 TPS|差异|设备 TPS|实测时延|模拟时延|',
            '|---|---:|---:|---|---:|---:|---:|---:|---:|---:|']
     for r in raw:
@@ -151,7 +157,22 @@ def run(out):
                          sim_pass=x["predicted_ms"]<x["gate_ms"],actual_pass=latency<x["gate_ms"],
                          latency_error_pct=100*(x['predicted_ms']/latency-1)))
         rate='—' if x['rate'] is None else f"{100*x['rate']:.2f}%"
-        lines.append(f"|{text(c)}|{x['clients']}|{rate}|{'部分' if x['local_ms'] else '无'}|{obs:,.1f}|{x['predicted']:,.1f}|{err:+.1f}%|{x['device_tps']:,.1f}|{latency:.2f}|{x['predicted_ms']:.2f}|")
+        tps,delta,ms=f"{x['predicted']:,.1f}",f"{err:+.1f}%",f"{x['predicted_ms']:.2f}"
+        if c in windows:
+            w,v=windows[c],services[c]
+            assert abs(float(w['previous_stable'])-x['predicted'])<1e-5
+            assert abs(float(v['previous_tpot'])-x['predicted_ms'])<1e-5
+            new=float(w['predicted_stable'])
+            delay=float(v['predicted_tpot'])
+            change=100*(new/obs-1)
+            rows[-1].update(calibrated_stable_tps=new,calibrated_error_pct=change,
+                            calibrated_tpot_ms=delay,calibrated_pass=delay<x['gate_ms'],
+                            trace_diagnostic_tps=float(diagnostic[c]['stable']))
+            tps+=f" → **{new:,.1f}**"
+            delta+=f" → **{change:+.1f}%**"
+            ms+=f" → **{delay:.2f}**"
+        lines.append(f"|{text(c)}|{x['clients']}|{rate}|{'部分' if x['local_ms'] else '无'}|{obs:,.1f}|{tps}|{delta}|{x['device_tps']:,.1f}|{latency:.2f}|{ms}|")
+    lines+=['','仅作诊断时，加入同轮请求完成时间推算的相对工作量，Qwen4 A3 的 16K 和 128K 分别为 2,870 和 2,668 TPS/卡。该结果依赖历史完成时间，未计入校准后预测。','','**原模拟统计**']
     for phase in ("P","D"):
         sub=[x for x in rows if x['case'][0]==phase]
         lines+=['',f"{phase} 的 TPS 平均绝对百分比误差为 {mean(abs(x['error_pct']) for x in sub):.1f}%，时延为 {mean(abs(x['latency_error_pct']) for x in sub):.1f}%。时延门槛判断一致 {sum(x['sim_pass']==x['actual_pass'] for x in sub)}/{len(sub)}。"]

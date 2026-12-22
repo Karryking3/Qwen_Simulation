@@ -1,6 +1,6 @@
 # 4.11 逐算子 MFU、MBU 与实测对照
 
-**[打开 20 组结果，点击场景查看全部算子](data/README.md)** · [Qwen4 A3 纯 D 三层校准](qwen4_a3_decode/) · [原布局 profiling 外推与实测](profile_only/README.md) · [算子提升依据](FORMULAS.md#算子提升的依据) · [计算公式与手算示例](FORMULAS.md) · [原版评审](../REVIEW.md) · [计算代码](build.py)
+**[打开 20 组结果，点击场景查看全部算子](data/README.md)** · [原布局 20 组对比与 Qwen4 A3 纯 D 校准](profile_only/data/README.md) · [算子提升依据](FORMULAS.md#算子提升的依据) · [计算公式与手算示例](FORMULAS.md) · [原版评审](../REVIEW.md) · [计算代码](build.py)
 
 每个场景先看原压测布局下的算子耗时，再看 4.11 最优布局的仿真。前一张表回答同样的工作量需要快多少，后一张表回答达到整机目标时每个算子要跑到什么效率。布局、批量和前缀复用会改变工作量，两张表不能直接相减。
 

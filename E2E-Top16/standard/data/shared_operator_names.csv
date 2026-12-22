@@ -1,0 +1,31 @@
+node,hardware,phase,operator
+GDN,A3,P,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO
+GDN,A3,D,_project_and_gram + _verify_value_group
+GDN,A5,P,ChunkGatedDeltaRuleFwd
+GDN_in,*,*,QuantBatchMatmulV3
+GDN_out,A3,D,MatMulV2
+GDN_out,*,P,MatMulV3
+GMM1,A3,*,GroupedMatmulSwigluQuantV2
+GMM1,A5,*,GroupedMatmul
+GMM2,*,*,GroupedMatmul
+HC,*,*,TextGatedResidual
+Head,*,*,MatMulV3
+Indexer,*,*,QuantLightningIndexerV2
+QKV,*,*,QuantBatchMatmulV3
+QSA,*,*,GenericBlockSparseAttention
+Router,*,*,MatMulV3
+aux_attention_input,*,*,DynamicMxQuant
+aux_causal_conv,*,*,CausalConv1d
+aux_gate_topk,*,*,MoeGatingTopK
+aux_gdn_gate_norm,*,*,_layer_norm_fwd_1pass_kernel_npu
+aux_gdn_prep,*,*,fused_gdn_projection_prepare_kernel + fused_gdn_gating_kernel
+aux_hc_combine,*,*,_hc_combine_final_rowpair_kernel
+aux_local_combine,*,*,MoeFinalizeRoutingV2
+aux_local_dispatch,*,*,MoeInitRoutingV3
+aux_merge_hc,*,*,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel
+aux_ple_lookup,*,*,_ple_ngram_ids_kernel + _lookup_quantized
+aux_qkv_prepare,*,*,split_qkv_rmsnorm_mrope_kernel
+aux_union,*,*,_pack_qsa_group_indices_kernel + UnionSparseGen
+draft_Head,*,*,MatMulV3
+draft_Indexer,A3,*,QuantLightningIndexerV2
+draft_QSA,A3,*,GenericBlockSparseAttention

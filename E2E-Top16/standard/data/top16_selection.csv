@@ -13,40 +13,40 @@ Q4,A3,P1,11,Shared_up,QuantBatchMatmulV3,B1 Q7680 L15360 graphB1,65.383,Shared_u
 Q4,A3,P1,12,QSA_out,QuantBatchMatmulV3,B1 Q7680 L15360 graphB1,235.1,QSA_out,QSA,5,A3-Qwen4-Calibration/results/steps.csv:11; 工作量 Calibrated-Limits/a3_752t/operators.csv:11,historical profiling,,,
 Q4,A3,P1,13,Router,MatMulV3,B1 Q7680 L15360 graphB1,53.637,Router,MoE,20,A3-Qwen4-Calibration/results/steps.csv:8; 工作量 Calibrated-Limits/a3_752t/operators.csv:8,historical profiling,,,
 Q4,A3,P1,14,Index_proj,QuantBatchMatmulV3,B1 Q7680 L15360 graphB1,64.796,Index_proj,QSA,5,A3-Qwen4-Calibration/results/steps.csv:12; 工作量 Calibrated-Limits/a3_752t/operators.csv:12,historical profiling,,,
-Q4,A3,P1,15,aux_local_dispatch,,,,,,,4.12 original layout operator costs,independent model ranking,7,41.38175486,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P1,16,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,8,40.557089611,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P1,15,aux_local_dispatch,MoeInitRoutingV3,,,,,,4.12 original layout operator costs,independent model ranking,7,41.38175486,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P1,16,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,8,40.557089611,TP1/PP2/DP1/EP1 @8192
 Q4,A3,P2,1,QSA,GenericBlockSparseAttention,"7680,16,256;480,2,128,256;480,2,128,256;2,960,4104;2,960;1024;2,960,16416;2;1;1,1060",11931.22,"QSA / spec 5 / layers 3,7,11,15,19",QSA,5,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_p.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,P2,2,HC,TextGatedResidual,"1,7680,8192;256,8192;8192,256;4,8192;8192",939.407,"MoE / spec 1 / layers 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",MoE,20,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_p.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,P2,3,HC,TextGatedResidual,"1,7680,8192;256,8192;8192,256;4,8192;8192",931.96,"GDN / spec 1 / layers 0,1,2,4,5,6,8,9,10,12,13,14,16,17,18",GDN,15,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_p.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,P2,4,aux_local_dispatch,MoeInitRoutingV3,"7680,2048;7680,8",312.165,"MoE / spec 2 / layers 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19",MoE,20,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_p.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,P2,5,HC,TextGatedResidual,"1,7680,8192;256,8192;8192,256;4,8192;8192",934.236,"QSA / spec 1 / layers 3,7,11,15,19",QSA,5,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_p.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
-Q4,A3,P2,6,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,3,966.344192487,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,7,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,4,757.516445672,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,8,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,5,719.450641766,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,9,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,6,706.752473023,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,10,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,7,401.319895825,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,11,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,9,324.456716886,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,12,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,10,300.454956586,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,13,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,11,241.845349764,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,14,aux_local_combine,,,,,,,4.12 original layout operator costs,independent model ranking,12,241.368646114,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,15,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,13,221.123508099,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P2,16,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,14,219.49174616,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,1,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,1,173.267439481,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,2,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,2,145.999610019,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,3,HC,,,,,,,4.12 original layout operator costs,independent model ranking,3,136.321061585,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,4,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,4,92.533245631,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,5,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,5,71.934595504,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,6,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,6,71.883440495,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,7,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,7,40.75905192,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,8,aux_local_dispatch,,,,,,,4.12 original layout operator costs,independent model ranking,8,34.479392595,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,9,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,9,33.380191694,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,10,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,10,30.67376884,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,11,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,11,24.760508282,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,12,aux_local_combine,,,,,,,4.12 original layout operator costs,independent model ranking,12,24.705578397,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,13,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,13,22.48824346,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,14,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,14,22.467958791,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,15,aux_qkv_prepare,,,,,,,4.12 original layout operator costs,independent model ranking,15,17.913349004,TP1/PP2/DP1/EP1 @8192
-Q4,A3,P3,16,draft_QSA,,,,,,,4.12 original layout operator costs,independent model ranking,16,17.326743948,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,6,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,3,966.344192487,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,7,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,4,757.516445672,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,8,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,5,719.450641766,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,9,GDN,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO,,,,,,4.12 original layout operator costs,independent model ranking,6,706.752473023,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,10,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,401.319895825,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,11,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,9,324.456716886,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,12,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,10,300.454956586,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,13,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,11,241.845349764,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,14,aux_local_combine,MoeFinalizeRoutingV2,,,,,,4.12 original layout operator costs,independent model ranking,12,241.368646114,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,15,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,13,221.123508099,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P2,16,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,14,219.49174616,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,1,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,1,173.267439481,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,2,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,2,145.999610019,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,3,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,3,136.321061585,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,4,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,4,92.533245631,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,5,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,5,71.934595504,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,6,GDN,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO,,,,,,4.12 original layout operator costs,independent model ranking,6,71.883440495,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,7,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,40.75905192,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,8,aux_local_dispatch,MoeInitRoutingV3,,,,,,4.12 original layout operator costs,independent model ranking,8,34.479392595,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,9,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,9,33.380191694,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,10,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,10,30.67376884,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,11,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,11,24.760508282,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,12,aux_local_combine,MoeFinalizeRoutingV2,,,,,,4.12 original layout operator costs,independent model ranking,12,24.705578397,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,13,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,13,22.48824346,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,14,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,14,22.467958791,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,15,aux_qkv_prepare,split_qkv_rmsnorm_mrope_kernel,,,,,,4.12 original layout operator costs,independent model ranking,15,17.913349004,TP1/PP2/DP1/EP1 @8192
+Q4,A3,P3,16,draft_QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,16,17.326743948,TP1/PP2/DP1/EP1 @8192
 Q4,A3,D1,1,QSA,GenericBlockSparseAttention,B32 Q4 L16896 graphB32,688.9577090909089,QSA,QSA,110,"A3-Qwen4-Calibration/results/steps.csv:187,202,217,232,247,262,277,292,307,322,337; 工作量 Calibrated-Limits/a3_752t/operators.csv:172",historical profiling,,,
 Q4,A3,D1,2,HC,TextGatedResidual,B32 Q4 L16896 graphB32,78.0377899090909,HC,,880,"A3-Qwen4-Calibration/results/steps.csv:189,204,219,234,249,264,279,294,309,324,339; 工作量 Calibrated-Limits/a3_752t/operators.csv:174",historical profiling,,,
 Q4,A3,D1,3,GMM1,GroupedMatmulSwigluQuantV2,B32 Q4 L16896 graphB32,118.07909999999997,GMM1,MoE,440,"A3-Qwen4-Calibration/results/steps.csv:185,200,215,230,245,260,275,290,305,320,335; 工作量 Calibrated-Limits/a3_752t/operators.csv:170",historical profiling,,,
@@ -62,23 +62,23 @@ Q4,A3,D1,12,Router,MatMulV3,B32 Q4 L16896 graphB32,13.98621590909091,Router,MoE,
 Q4,A3,D1,13,QKV,QuantBatchMatmulV3,B32 Q4 L16896 graphB32,30.15900909090909,QKV,QSA,110,"A3-Qwen4-Calibration/results/steps.csv:193,208,223,238,253,268,283,298,313,328,343; 工作量 Calibrated-Limits/a3_752t/operators.csv:178",historical profiling,,,
 Q4,A3,D1,14,QSA_out,QuantBatchMatmulV3,B32 Q4 L16896 graphB32,19.612463636363636,QSA_out,QSA,110,"A3-Qwen4-Calibration/results/steps.csv:194,209,224,239,254,269,284,299,314,329,344; 工作量 Calibrated-Limits/a3_752t/operators.csv:179",historical profiling,,,
 Q4,A3,D1,15,Index_proj,QuantBatchMatmulV3,B32 Q4 L16896 graphB32,14.78959090909091,Index_proj,QSA,110,"A3-Qwen4-Calibration/results/steps.csv:195,210,225,240,255,270,285,300,315,330,345; 工作量 Calibrated-Limits/a3_752t/operators.csv:180",historical profiling,,,
-Q4,A3,D1,16,draft_Head,,,,,,,4.12 original layout operator costs,independent model ranking,5,3.926819308,TP1/PP1/DP2/EP2
+Q4,A3,D1,16,draft_Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,5,3.926819308,TP1/PP1/DP2/EP2
 Q4,A3,D2,1,QSA,GenericBlockSparseAttention,"96,16,256;omitted;omitted;2,96,512;2,96;1024;96,16;omitted;2,256;1;25;24;24;24,1060",782.3337,"QSA / spec 11 / layers 3,7,11,15,19,23,27,31,35,39",QSA,10,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_d0.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,D2,2,HC,TextGatedResidual,"1,96,8192;256,8192;8192,256;4,8192;8192",67.973275,"MoE / spec 7 / layers 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39",MoE,40,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_d0.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,D2,3,HC,TextGatedResidual,"1,96,8192;256,8192;8192,256;4,8192;8192",72.6681,"GDN / spec 7 / layers 0,1,2,4,5,6,8,9,10,12,13,14,16,17,18,20,21,22,24,25,26,28,29,30,32,33,34,36,37,38",GDN,30,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_d0.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
 Q4,A3,D2,4,HC,TextGatedResidual,"1,96,8192;256,8192;8192,256;4,8192;8192",74.4332,"QSA / spec 7 / layers 3,7,11,15,19,23,27,31,35,39",QSA,10,A5-C8-C4-Calibration/efficiency_128k/issue13/input/a3_calls_d0.csv + a3_spec.csv + a3_windows.csv,historical profiling,,,
-Q4,A3,D2,5,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,1,6.200768585,TP1/PP1/DP2/EP2
-Q4,A3,D2,6,draft_Head,,,,,,,4.12 original layout operator costs,independent model ranking,4,3.911549121,TP1/PP1/DP2/EP2
-Q4,A3,D2,7,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,5,3.604217713,TP1/PP1/DP2/EP2
-Q4,A3,D2,8,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,6,3.197285838,TP1/PP1/DP2/EP2
-Q4,A3,D2,9,aux_local_dispatch,,,,,,,4.12 original layout operator costs,independent model ranking,7,2.446352171,TP1/PP1/DP2/EP2
-Q4,A3,D2,10,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,8,1.834991429,TP1/PP1/DP2/EP2
-Q4,A3,D2,11,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,9,1.434515315,TP1/PP1/DP2/EP2
-Q4,A3,D2,12,Head,,,,,,,4.12 original layout operator costs,independent model ranking,10,1.338207629,TP1/PP1/DP2/EP2
-Q4,A3,D2,13,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,11,1.008620238,TP1/PP1/DP2/EP2
-Q4,A3,D2,14,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,12,0.773146334,TP1/PP1/DP2/EP2
-Q4,A3,D2,15,draft_Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,13,0.710942323,TP1/PP1/DP2/EP2
-Q4,A3,D2,16,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,14,0.67326226,TP1/PP1/DP2/EP2
+Q4,A3,D2,5,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,1,6.200768585,TP1/PP1/DP2/EP2
+Q4,A3,D2,6,draft_Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,4,3.911549121,TP1/PP1/DP2/EP2
+Q4,A3,D2,7,GDN,_project_and_gram + _verify_value_group,,,,,,4.12 original layout operator costs,independent model ranking,5,3.604217713,TP1/PP1/DP2/EP2
+Q4,A3,D2,8,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,6,3.197285838,TP1/PP1/DP2/EP2
+Q4,A3,D2,9,aux_local_dispatch,MoeInitRoutingV3,,,,,,4.12 original layout operator costs,independent model ranking,7,2.446352171,TP1/PP1/DP2/EP2
+Q4,A3,D2,10,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,8,1.834991429,TP1/PP1/DP2/EP2
+Q4,A3,D2,11,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,9,1.434515315,TP1/PP1/DP2/EP2
+Q4,A3,D2,12,Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,10,1.338207629,TP1/PP1/DP2/EP2
+Q4,A3,D2,13,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,11,1.008620238,TP1/PP1/DP2/EP2
+Q4,A3,D2,14,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,12,0.773146334,TP1/PP1/DP2/EP2
+Q4,A3,D2,15,draft_Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,13,0.710942323,TP1/PP1/DP2/EP2
+Q4,A3,D2,16,GDN_out,MatMulV2,,,,,,4.12 original layout operator costs,independent model ranking,14,0.67326226,TP1/PP1/DP2/EP2
 Q4,A5,P1,1,HC,TextGatedResidual,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",912.218275,HC,,80,A5-C8-C4-Calibration/data/486t/operators.csv:2,historical profiling,,,
 Q4,A5,P1,2,QSA,GenericBlockSparseAttention,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",2253.5278,QSA,QSA,10,A5-C8-C4-Calibration/data/486t/operators.csv:15,historical profiling,,,
 Q4,A5,P1,3,GMM1,GroupedMatmul,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",404.97935,GMM1,MoE,40,A5-C8-C4-Calibration/data/486t/operators.csv:7,historical profiling,,,
@@ -94,7 +94,7 @@ Q4,A5,P1,12,QSA_out,QuantBatchMatmulV3,"p8192 packed Q/end/count=[[8192, 8192, 1
 Q4,A5,P1,13,Router,MatMulV3,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",31.609425,Router,MoE,40,A5-C8-C4-Calibration/data/486t/operators.csv:6,historical profiling,,,
 Q4,A5,P1,14,Shared_down,QuantBatchMatmulV3,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",25.384425,Shared_down,MoE,40,A5-C8-C4-Calibration/data/486t/operators.csv:11,historical profiling,,,
 Q4,A5,P1,15,Index_proj,QuantBatchMatmulV3,"p8192 packed Q/end/count=[[8192, 8192, 1]]; rows=8192",30.6268,Index_proj,QSA,10,A5-C8-C4-Calibration/data/486t/operators.csv:13,historical profiling,,,
-Q4,A5,P1,16,aux_local_dispatch,,,,,,,4.12 original layout operator costs,independent model ranking,7,16.71168,TP1/PP1/DP1/EP1 @8192
+Q4,A5,P1,16,aux_local_dispatch,MoeInitRoutingV3,,,,,,4.12 original layout operator costs,independent model ranking,7,16.71168,TP1/PP1/DP1/EP1 @8192
 Q4,A5,P2,1,QSA,GenericBlockSparseAttention,"8192,16,256;128,2,128,256;128,2,128,256;2,1024,4096;2,1024;1024;2,1024,16384;2;1;1,8196 | 8192,16,256;192,2,128,256;192,2,128,256;2,1024,4104;2,1024;1024;2,1024,16416;2;1;1,8196 | 8192,16,256;256,2,128,256;256,2,128,256;2,1024,4104;2,1024;1024;2,1024,16416;2;1;1,8196 | 8192,16,256;320,2,128,256;320,2,128,256;2,1024,4104;2,1024;1024;2,1024,16416;2;1;1,8196",4172.8369999999995,QSA,QSA,10,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/P_top16.csv:2; operators.csv + calls/spec/by_step,historical profiling,,,
 Q4,A5,P2,2,HC,TextGatedResidual,"1,8192,8192;256,8192;8192,256;4,8192;8192",916.13778125,HC,MoE,40,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/P_top16.csv:3; operators.csv + calls/spec/by_step,historical profiling,,,
 Q4,A5,P2,3,HC,TextGatedResidual,"1,8192,8192;256,8192;8192,256;4,8192;8192",926.7340083333333,HC,GDN,30,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/P_top16.csv:4; operators.csv + calls/spec/by_step,historical profiling,,,
@@ -126,7 +126,7 @@ Q4,A5,P3,12,QSA_out,QuantBatchMatmulV3,"mixed0 packed Q/end/count=[[512, 131072,
 Q4,A5,P3,13,Router,MatMulV3,"mixed0 packed Q/end/count=[[512, 131072, 1], [7680, 127488, 1]]; rows=8192",32.041225,Router,MoE,40,A5-C8-C4-Calibration/data/486t/operators.csv:111,historical profiling,,,
 Q4,A5,P3,14,Shared_down,QuantBatchMatmulV3,"mixed0 packed Q/end/count=[[512, 131072, 1], [7680, 127488, 1]]; rows=8192",25.310825,Shared_down,MoE,40,A5-C8-C4-Calibration/data/486t/operators.csv:116,historical profiling,,,
 Q4,A5,P3,15,Index_proj,QuantBatchMatmulV3,"mixed0 packed Q/end/count=[[512, 131072, 1], [7680, 127488, 1]]; rows=8192",30.6713,Index_proj,QSA,10,A5-C8-C4-Calibration/data/486t/operators.csv:118,historical profiling,,,
-Q4,A5,P3,16,aux_local_dispatch,,,,,,,4.12 original layout operator costs,independent model ranking,8,14.825177665,TP1/PP1/DP1/EP1 @8192
+Q4,A5,P3,16,aux_local_dispatch,MoeInitRoutingV3,,,,,,4.12 original layout operator costs,independent model ranking,8,14.825177665,TP1/PP1/DP1/EP1 @8192
 Q4,A5,D1,1,QSA,GenericBlockSparseAttention,B102 Q3 L16896,1033.8394,QSA,QSA,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:259 (A5_cycles),historical profiling,,,
 Q4,A5,D1,2,GDN,RecurrentGatedDeltaRule,B102 Q3 L16896,287.657333333,GDN,GDN,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:260 (A5_cycles),historical profiling,,,
 Q4,A5,D1,3,aux_ple_writeback,_ple_conv_spec_writeback_kernel,T306 PleCommit,135.93,aux_ple_writeback,,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:280 (A5_aux),historical profiling,,,
@@ -159,86 +159,86 @@ Q4,A5,D2,13,Shared_up,QuantBatchMatmulV3,"81,2048;权重逻辑维2048,1024",7.26
 Q4,A5,D2,14,,SwigluGroupQuant,"648,1024",6.403766666666667,RoutedSwiGLU,MoE,40,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/D_top16.csv:15; operators.csv + audit_486t.py,historical profiling,,,
 Q4,A5,D2,15,Router,MatMulV3,"81,2048;权重逻辑维2048,256",5.392358333333333,Router,MoE,40,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/D_top16.csv:16; operators.csv + audit_486t.py,historical profiling,,,
 Q4,A5,D2,16,Shared_down,QuantBatchMatmulV3,"81,512;权重逻辑维512,2048",4.111516666666667,Shared_down,MoE,40,A5-C8-C4-Calibration/efficiency_128k/team_top16/rev5/D_top16.csv:17; operators.csv + audit_486t.py,historical profiling,,,
-Q38,A3,P1,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,239.961378493,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,2,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,2,102.226933136,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,3,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,3,88.868944243,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,4,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,4,62.814165643,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,5,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,5,50.189481601,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,6,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,6,48.259691889,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,7,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,7,47.820756697,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,8,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,8,45.571093096,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,9,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,9,40.839203859,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,10,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,10,34.029653738,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,11,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,11,31.059124328,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,12,aux_qkv_prepare,,,,,,,4.12 original layout operator costs,independent model ranking,12,24.426763166,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,13,aux_union,,,,,,,4.12 original layout operator costs,independent model ranking,13,16.448977938,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,14,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,14,16.008533991,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,15,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,15,15.843779789,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P1,16,aux_gdn_prep,,,,,,,4.12 original layout operator costs,independent model ranking,16,15.00190034,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,1920.107084559,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,2,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,2,909.019734807,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,3,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,3,841.136536757,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,4,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,4,814.718424816,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,5,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,5,713.216554101,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,6,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,6,500.966898037,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,7,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,7,401.515852806,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,8,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,8,382.566053575,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,9,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,9,364.568744768,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,10,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,10,326.713630875,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,11,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,11,272.2372299,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,12,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,12,248.472994627,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,13,aux_qkv_prepare,,,,,,,4.12 original layout operator costs,independent model ranking,13,195.41410533,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,14,aux_union,,,,,,,4.12 original layout operator costs,independent model ranking,14,131.591823505,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,15,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,15,126.750238311,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P2,16,aux_gdn_prep,,,,,,,4.12 original layout operator costs,independent model ranking,16,120.015202724,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,219.552737199,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,2,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,2,191.046055053,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,3,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,3,114.917278368,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,4,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,4,92.711960176,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,5,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,5,80.03395759,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,6,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,6,55.869833891,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,7,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,7,44.696562494,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,8,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,8,42.848368423,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,9,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,9,40.724033882,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,10,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,10,36.509695031,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,11,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,11,30.401876662,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,12,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,12,27.67680751,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,13,aux_qkv_prepare,,,,,,,4.12 original layout operator costs,independent model ranking,13,21.805986476,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,14,draft_Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,14,15.921558913,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,15,aux_union,,,,,,,4.12 original layout operator costs,independent model ranking,15,14.686715715,TP2/PP4/DP1/EP2 @8192
-Q38,A3,P3,16,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,16,14.256206985,TP2/PP4/DP1/EP2 @8192
-Q38,A3,D1,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,11.141619742,TP2/PP1/DP4/EP8
-Q38,A3,D1,2,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,2,10.334436424,TP2/PP1/DP4/EP8
-Q38,A3,D1,3,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,3,5.908667715,TP2/PP1/DP4/EP8
-Q38,A3,D1,4,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,4,3.087100038,TP2/PP1/DP4/EP8
-Q38,A3,D1,5,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,5,3.025507568,TP2/PP1/DP4/EP8
-Q38,A3,D1,6,draft_Head,,,,,,,4.12 original layout operator costs,independent model ranking,6,2.454159603,TP2/PP1/DP4/EP8
-Q38,A3,D1,7,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,7,1.80100906,TP2/PP1/DP4/EP8
-Q38,A3,D1,8,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,8,1.22724,TP2/PP1/DP4/EP8
-Q38,A3,D1,9,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,9,1.045596879,TP2/PP1/DP4/EP8
-Q38,A3,D1,10,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,10,0.973780085,TP2/PP1/DP4/EP8
-Q38,A3,D1,11,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,11,0.9368122,TP2/PP1/DP4/EP8
-Q38,A3,D1,12,Head,,,,,,,4.12 original layout operator costs,independent model ranking,12,0.848968305,TP2/PP1/DP4/EP8
-Q38,A3,D1,13,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,13,0.785431001,TP2/PP1/DP4/EP8
-Q38,A3,D1,14,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,14,0.777812276,TP2/PP1/DP4/EP8
-Q38,A3,D1,15,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,15,0.689830028,TP2/PP1/DP4/EP8
-Q38,A3,D1,16,aux_attention_input,,,,,,,4.12 original layout operator costs,independent model ranking,16,0.66579983,TP2/PP1/DP4/EP8
-Q38,A3,D2,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,10.446314394,TP2/PP1/DP4/EP8
-Q38,A3,D2,2,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,2,9.405704252,TP2/PP1/DP4/EP8
-Q38,A3,D2,3,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,3,5.894042964,TP2/PP1/DP4/EP8
-Q38,A3,D2,4,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,4,5.105728074,TP2/PP1/DP4/EP8
-Q38,A3,D2,5,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,5,3.389784,TP2/PP1/DP4/EP8
-Q38,A3,D2,6,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,6,3.06230568,TP2/PP1/DP4/EP8
-Q38,A3,D2,7,draft_Head,,,,,,,4.12 original layout operator costs,independent model ranking,7,2.450295215,TP2/PP1/DP4/EP8
-Q38,A3,D2,8,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,8,1.723315494,TP2/PP1/DP4/EP8
-Q38,A3,D2,9,draft_Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,9,1.099988059,TP2/PP1/DP4/EP8
-Q38,A3,D2,10,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,10,1.032050981,TP2/PP1/DP4/EP8
-Q38,A3,D2,11,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,11,0.93050277,TP2/PP1/DP4/EP8
-Q38,A3,D2,12,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,12,0.898155871,TP2/PP1/DP4/EP8
-Q38,A3,D2,13,Head,,,,,,,4.12 original layout operator costs,independent model ranking,13,0.843815787,TP2/PP1/DP4/EP8
-Q38,A3,D2,14,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,14,0.777186973,TP2/PP1/DP4/EP8
-Q38,A3,D2,15,aux_gate_topk,,,,,,,4.12 original layout operator costs,independent model ranking,15,0.763637519,TP2/PP1/DP4/EP8
-Q38,A3,D2,16,Router,,,,,,,4.12 original layout operator costs,independent model ranking,16,0.66288,TP2/PP1/DP4/EP8
+Q38,A3,P1,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,239.961378493,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,2,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,2,102.226933136,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,3,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,3,88.868944243,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,4,GDN,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO,,,,,,4.12 original layout operator costs,independent model ranking,4,62.814165643,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,5,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,5,50.189481601,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,6,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,6,48.259691889,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,7,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,7,47.820756697,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,8,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,8,45.571093096,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,9,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,9,40.839203859,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,10,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,10,34.029653738,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,11,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,11,31.059124328,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,12,aux_qkv_prepare,split_qkv_rmsnorm_mrope_kernel,,,,,,4.12 original layout operator costs,independent model ranking,12,24.426763166,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,13,aux_union,_pack_qsa_group_indices_kernel + UnionSparseGen,,,,,,4.12 original layout operator costs,independent model ranking,13,16.448977938,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,14,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,14,16.008533991,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,15,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,15,15.843779789,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P1,16,aux_gdn_prep,fused_gdn_projection_prepare_kernel + fused_gdn_gating_kernel,,,,,,4.12 original layout operator costs,independent model ranking,16,15.00190034,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,1920.107084559,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,2,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,2,909.019734807,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,3,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,3,841.136536757,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,4,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,4,814.718424816,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,5,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,5,713.216554101,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,6,GDN,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO,,,,,,4.12 original layout operator costs,independent model ranking,6,500.966898037,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,7,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,401.515852806,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,8,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,8,382.566053575,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,9,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,9,364.568744768,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,10,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,10,326.713630875,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,11,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,11,272.2372299,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,12,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,12,248.472994627,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,13,aux_qkv_prepare,split_qkv_rmsnorm_mrope_kernel,,,,,,4.12 original layout operator costs,independent model ranking,13,195.41410533,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,14,aux_union,_pack_qsa_group_indices_kernel + UnionSparseGen,,,,,,4.12 original layout operator costs,independent model ranking,14,131.591823505,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,15,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,15,126.750238311,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P2,16,aux_gdn_prep,fused_gdn_projection_prepare_kernel + fused_gdn_gating_kernel,,,,,,4.12 original layout operator costs,independent model ranking,16,120.015202724,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,219.552737199,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,2,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,2,191.046055053,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,3,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,3,114.917278368,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,4,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,4,92.711960176,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,5,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,5,80.03395759,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,6,GDN,ChunkGatedDeltaRuleFwdPrepare + ChunkFwdH + ChunkFwdO,,,,,,4.12 original layout operator costs,independent model ranking,6,55.869833891,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,7,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,44.696562494,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,8,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,8,42.848368423,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,9,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,9,40.724033882,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,10,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,10,36.509695031,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,11,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,11,30.401876662,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,12,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,12,27.67680751,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,13,aux_qkv_prepare,split_qkv_rmsnorm_mrope_kernel,,,,,,4.12 original layout operator costs,independent model ranking,13,21.805986476,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,14,draft_Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,14,15.921558913,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,15,aux_union,_pack_qsa_group_indices_kernel + UnionSparseGen,,,,,,4.12 original layout operator costs,independent model ranking,15,14.686715715,TP2/PP4/DP1/EP2 @8192
+Q38,A3,P3,16,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,16,14.256206985,TP2/PP4/DP1/EP2 @8192
+Q38,A3,D1,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,11.141619742,TP2/PP1/DP4/EP8
+Q38,A3,D1,2,GDN,_project_and_gram + _verify_value_group,,,,,,4.12 original layout operator costs,independent model ranking,2,10.334436424,TP2/PP1/DP4/EP8
+Q38,A3,D1,3,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,3,5.908667715,TP2/PP1/DP4/EP8
+Q38,A3,D1,4,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,4,3.087100038,TP2/PP1/DP4/EP8
+Q38,A3,D1,5,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,5,3.025507568,TP2/PP1/DP4/EP8
+Q38,A3,D1,6,draft_Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,6,2.454159603,TP2/PP1/DP4/EP8
+Q38,A3,D1,7,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,7,1.80100906,TP2/PP1/DP4/EP8
+Q38,A3,D1,8,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,8,1.22724,TP2/PP1/DP4/EP8
+Q38,A3,D1,9,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,9,1.045596879,TP2/PP1/DP4/EP8
+Q38,A3,D1,10,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,10,0.973780085,TP2/PP1/DP4/EP8
+Q38,A3,D1,11,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,11,0.9368122,TP2/PP1/DP4/EP8
+Q38,A3,D1,12,Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,12,0.848968305,TP2/PP1/DP4/EP8
+Q38,A3,D1,13,GDN_out,MatMulV2,,,,,,4.12 original layout operator costs,independent model ranking,13,0.785431001,TP2/PP1/DP4/EP8
+Q38,A3,D1,14,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,14,0.777812276,TP2/PP1/DP4/EP8
+Q38,A3,D1,15,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,15,0.689830028,TP2/PP1/DP4/EP8
+Q38,A3,D1,16,aux_attention_input,DynamicMxQuant,,,,,,4.12 original layout operator costs,independent model ranking,16,0.66579983,TP2/PP1/DP4/EP8
+Q38,A3,D2,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,10.446314394,TP2/PP1/DP4/EP8
+Q38,A3,D2,2,GDN,_project_and_gram + _verify_value_group,,,,,,4.12 original layout operator costs,independent model ranking,2,9.405704252,TP2/PP1/DP4/EP8
+Q38,A3,D2,3,GMM1,GroupedMatmulSwigluQuantV2,,,,,,4.12 original layout operator costs,independent model ranking,3,5.894042964,TP2/PP1/DP4/EP8
+Q38,A3,D2,4,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,4,5.105728074,TP2/PP1/DP4/EP8
+Q38,A3,D2,5,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,5,3.389784,TP2/PP1/DP4/EP8
+Q38,A3,D2,6,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,6,3.06230568,TP2/PP1/DP4/EP8
+Q38,A3,D2,7,draft_Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,2.450295215,TP2/PP1/DP4/EP8
+Q38,A3,D2,8,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,8,1.723315494,TP2/PP1/DP4/EP8
+Q38,A3,D2,9,draft_Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,9,1.099988059,TP2/PP1/DP4/EP8
+Q38,A3,D2,10,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,10,1.032050981,TP2/PP1/DP4/EP8
+Q38,A3,D2,11,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,11,0.93050277,TP2/PP1/DP4/EP8
+Q38,A3,D2,12,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,12,0.898155871,TP2/PP1/DP4/EP8
+Q38,A3,D2,13,Head,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,13,0.843815787,TP2/PP1/DP4/EP8
+Q38,A3,D2,14,GDN_out,MatMulV2,,,,,,4.12 original layout operator costs,independent model ranking,14,0.777186973,TP2/PP1/DP4/EP8
+Q38,A3,D2,15,aux_gate_topk,MoeGatingTopK,,,,,,4.12 original layout operator costs,independent model ranking,15,0.763637519,TP2/PP1/DP4/EP8
+Q38,A3,D2,16,Router,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,16,0.66288,TP2/PP1/DP4/EP8
 Q38,A5,P1,1,aux_ple_lookup,_ple_ngram_ids_kernel + _lookup_quantized,T8192 Ngram+Lookup,6212.54825,aux_ple_lookup,,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:397 (A5_aux),historical profiling,,,
 Q38,A5,P1,2,QSA,GenericBlockSparseAttention,B1 Q8191 L16384,2605.174,QSA,QSA,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:356 (A5_cycles),historical profiling,,,
 Q38,A5,P1,3,aux_ple_conv,_ple_conv_kernel,T8190 PleConv,2414.1655,aux_ple_conv,,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:373 (A5_aux),historical profiling,,,
@@ -271,22 +271,22 @@ Q38,A5,P2,13,QKV,QuantBatchMatmulV3,T8192 8192×2560×6656,378.0095,QKV,QSA,,Cal
 Q38,A5,P2,14,GDN_out,MatMulV3,T8192 8192×3072×2560,348.379875,GDN_out,GDN,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:405 (matrix_a5),historical profiling,,,
 Q38,A5,P2,15,Shared_up,QuantBatchMatmulV3,T8192 4096×2560×1280,315.409125,Shared_up,MoE,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:416 (matrix_a5),historical profiling,,,
 Q38,A5,P2,16,aux_causal_conv,CausalConv1d,T8192 Conv,264.13725,aux_causal_conv,,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:445 (A5_aux),historical profiling,,,
-Q38,A5,P3,1,HC,,,,,,,4.12 original layout operator costs,independent model ranking,1,69.239594586,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,2,Indexer,,,,,,,4.12 original layout operator costs,independent model ranking,2,52.672530575,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,3,QSA,,,,,,,4.12 original layout operator costs,independent model ranking,3,43.360715609,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,4,GMM1,,,,,,,4.12 original layout operator costs,independent model ranking,4,40.454330201,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,5,GDN_in,,,,,,,4.12 original layout operator costs,independent model ranking,5,26.750655615,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,6,GMM2,,,,,,,4.12 original layout operator costs,independent model ranking,6,20.033273959,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,7,GDN_out,,,,,,,4.12 original layout operator costs,independent model ranking,7,19.792830328,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,8,aux_causal_conv,,,,,,,4.12 original layout operator costs,independent model ranking,8,15.185075429,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,9,aux_gdn_gate_norm,,,,,,,4.12 original layout operator costs,independent model ranking,9,10.774076922,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,10,aux_merge_hc,,,,,,,4.12 original layout operator costs,independent model ranking,10,10.280937252,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,11,aux_hc_combine,,,,,,,4.12 original layout operator costs,independent model ranking,11,9.882278398,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,12,aux_union,,,,,,,4.12 original layout operator costs,independent model ranking,12,9.822259517,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,13,aux_ple_lookup,,,,,,,4.12 original layout operator costs,independent model ranking,13,9.800124432,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,14,GDN,,,,,,,4.12 original layout operator costs,independent model ranking,14,9.151349215,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,15,aux_qkv_prepare,,,,,,,4.12 original layout operator costs,independent model ranking,15,7.727777982,TP2/PP1/DP2/EP4 @8192
-Q38,A5,P3,16,QKV,,,,,,,4.12 original layout operator costs,independent model ranking,16,7.157989145,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,1,HC,TextGatedResidual,,,,,,4.12 original layout operator costs,independent model ranking,1,69.239594586,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,2,Indexer,QuantLightningIndexerV2,,,,,,4.12 original layout operator costs,independent model ranking,2,52.672530575,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,3,QSA,GenericBlockSparseAttention,,,,,,4.12 original layout operator costs,independent model ranking,3,43.360715609,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,4,GMM1,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,4,40.454330201,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,5,GDN_in,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,5,26.750655615,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,6,GMM2,GroupedMatmul,,,,,,4.12 original layout operator costs,independent model ranking,6,20.033273959,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,7,GDN_out,MatMulV3,,,,,,4.12 original layout operator costs,independent model ranking,7,19.792830328,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,8,aux_causal_conv,CausalConv1d,,,,,,4.12 original layout operator costs,independent model ranking,8,15.185075429,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,9,aux_gdn_gate_norm,_layer_norm_fwd_1pass_kernel_npu,,,,,,4.12 original layout operator costs,independent model ranking,9,10.774076922,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,10,aux_merge_hc,_shared_expert_gate_add_kernel + _hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,10,10.280937252,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,11,aux_hc_combine,_hc_combine_final_rowpair_kernel,,,,,,4.12 original layout operator costs,independent model ranking,11,9.882278398,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,12,aux_union,_pack_qsa_group_indices_kernel + UnionSparseGen,,,,,,4.12 original layout operator costs,independent model ranking,12,9.822259517,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,13,aux_ple_lookup,_ple_ngram_ids_kernel + _lookup_quantized,,,,,,4.12 original layout operator costs,independent model ranking,13,9.800124432,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,14,GDN,ChunkGatedDeltaRuleFwd,,,,,,4.12 original layout operator costs,independent model ranking,14,9.151349215,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,15,aux_qkv_prepare,split_qkv_rmsnorm_mrope_kernel,,,,,,4.12 original layout operator costs,independent model ranking,15,7.727777982,TP2/PP1/DP2/EP4 @8192
+Q38,A5,P3,16,QKV,QuantBatchMatmulV3,,,,,,4.12 original layout operator costs,independent model ranking,16,7.157989145,TP2/PP1/DP2/EP4 @8192
 Q38,A5,D1,1,QSA,GenericBlockSparseAttention,B80 Q3 L16896,419.044083333,QSA,QSA,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:475 (A5_cycles),historical profiling,,,
 Q38,A5,D1,2,GDN,RecurrentGatedDeltaRule,B80 Q3 L16896,173.620430556,GDN,GDN,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:473 (A5_cycles),historical profiling,,,
 Q38,A5,D1,3,aux_ple_writeback,_ple_conv_spec_writeback_kernel,T240 PleCommit,135.144,aux_ple_writeback,,,Calibrated-Limits/review4_11/utilization/data/pairs.csv:492 (A5_aux),historical profiling,,,

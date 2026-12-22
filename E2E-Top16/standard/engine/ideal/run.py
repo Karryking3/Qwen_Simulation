@@ -246,6 +246,17 @@ def main():
         if row["op_type"] == "缺原名" and key in names:
             row["op_type"] = names[key]
     selection = select(profiles)
+    # Apply shared display names after selection. Never change a measured Type.
+    aliases = read(REPO/"E2E-Top16/standard/data/shared_operator_names.csv")
+    for (_, hw, case), records in selection.items():
+        for record in records:
+            if record["ranking"] != "independent model ranking":
+                continue
+            matches = [r["operator"] for r in aliases if r["node"] == record["node"]
+                       and r["hardware"] in ("*", hw) and r["phase"] in ("*", case[0])]
+            if len(matches) != 1:
+                raise ValueError((hw, case, record["node"], matches))
+            record["profiling_name"] = matches[0]
     service,candidates,audit = [],[],[]
     for c in a.CASES:
         print(*c,flush=True)

@@ -107,3 +107,10 @@
 - **字段核验**：全部场景的 Top16（16×6）、服务指标、5 项汇总与说明字段均完整。
 
 ---
+
+## Profiling 原名核对
+
+180 个历史计时位置均已有原名或可追溯的分核组合。另 140 个位置按模型排名补足，保留模型标记。[本次补齐的 9 项映射](data/profiling_names.csv) 仅用于还原名称。
+
+- [Issue #14 原包回查](https://github.com/Karryking3/Qwen_Simulation/issues/14#issuecomment-7954228634) 确认 Qwen4 A3 16K 的 GDN_out 在纯 P 为 `MatMulV3`，纯 D 为 `MatMulV2`。Router 均为 `MatMulV3`。P 取 PP0 第 1 步，分别 15、20 次。D 取 DP0 第 1–11 步，分别 330、440 次。D 每步 41 次同形状 Router 匹配仅取主干前 40 次，合计排除 11 次。
+- A5 的 5 项 PleConv 在[校准清单](../../Calibrated-Limits/rerun4_8/kernels.py#L33-L40)对应的三份原包中按场景核对了 `kernel_details.csv` 的 Type。Qwen3.8 纯 P 16K、128K 均为 `_ple_conv_kernel`。Qwen4 纯 D 16K 和 Qwen3.8 纯 D 16K、128K 均为 `_ple_conv_spec_kernel`。

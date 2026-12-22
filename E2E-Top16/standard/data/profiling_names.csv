@@ -1,0 +1,10 @@
+case_id,position,op_type
+Q4-A3-P1,GDN_out,MatMulV3
+Q4-A3-P1,Router,MatMulV3
+Q4-A3-D1,GDN_out,MatMulV2
+Q4-A3-D1,Router,MatMulV3
+Q4-A5-D1,aux_ple_conv,_ple_conv_spec_kernel
+Q38-A5-P1,aux_ple_conv,_ple_conv_kernel
+Q38-A5-P2,aux_ple_conv,_ple_conv_kernel
+Q38-A5-D1,aux_ple_conv,_ple_conv_spec_kernel
+Q38-A5-D2,aux_ple_conv,_ple_conv_spec_kernel

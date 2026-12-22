@@ -238,6 +238,13 @@ def main():
     vector = {(r["model"],r["hw"],r["case"]):dict(r,node="aux_local_dispatch",transfer_basis="")
               for r in profiles if r["op_type"]=="MoeInitRoutingV3" and r["actual_us"]
               and (r["hw"],r["case"],r["rank"]) in (("A3","P2","4"),("A5","P2","10"),("A5","D2","7"))}
+    # Restore names by case and logical position without changing graph selection.
+    names = {(r["case_id"], r["position"]): r["op_type"]
+             for r in read(REPO/"E2E-Top16/standard/data/profiling_names.csv")}
+    for row in profiles:
+        key = ("-".join(row[k] for k in ("model", "hw", "case")), row["position"])
+        if row["op_type"] == "缺原名" and key in names:
+            row["op_type"] = names[key]
     selection = select(profiles)
     service,candidates,audit = [],[],[]
     for c in a.CASES:

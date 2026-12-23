@@ -1,0 +1,3 @@
+﻿hw,archive_dies_per_card,bf16_TFLOPS,fp16_TFLOPS,w8_path_TOPS,w4_mma_path_TOPS,int4_primitive_TOPS,vector_FP32_TFLOPS,HBM_TiB_s,HBM_TB_s,low_precision_dtype,launch_proxy_us,evidence,tps_scope
+A3,2,353.9,,752,752,,11,1.6,1.7592186044416,INT8 activation and INT4 weights,5.33,[模型] roof.PEAK per die; FP16 and native INT4 primitive [缺证/阻塞],4.12 service uses physical cards and layout; no post-hoc doubling of modeled rank throughput
+A5,1,432,,865,865,,27,4,4.398046511104,MXFP8 activation and MXFP4 weights,5.2305,[模型] roof.PEAK per die; FP16 and native INT4 primitive [缺证/阻塞],4.12 service uses physical cards and layout; no post-hoc doubling of modeled rank throughput

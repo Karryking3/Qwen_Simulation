@@ -1,0 +1,10 @@
+﻿case,records,node,representative_host_bytes,old_us,corrected_us,minimum_after_minus_old_us
+Q38-A5-D1-actual,1368,aux_ple_lookup,622080.0,373.669774111,373.669774111,0.0
+Q38-A5-D1-fixed75,1368,aux_ple_lookup,622080.0,373.669774111,373.669774111,0.0
+Q38-A5-D2-actual,327,aux_ple_lookup,161280.0,102.621708863,102.621708863,0.0
+Q38-A5-D2-fixed75,327,aux_ple_lookup,161280.0,102.621708863,102.621708863,0.0
+Q38-A5-P1-both,18,aux_ple_lookup,20971520.0,12343.4535,12343.4535,0.0
+Q38-A5-P2-both,144,aux_ple_lookup,20971520.0,12343.4535,12343.4535,0.0
+Q38-A5-P3-both,18,aux_ple_lookup,20971520.0,12343.4535,12343.4535,0.0
+Q4-A5-D1-actual,396,aux_ple_lookup,811008.0,95.577618422,95.577618422,0.0
+Q4-A5-D1-fixed75,396,aux_ple_lookup,811008.0,95.577618422,95.577618422,0.0

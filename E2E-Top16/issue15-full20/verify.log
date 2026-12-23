@@ -1,0 +1,3 @@
+verified eta 85 service rows 160 archive matched; issue15 regression recorded max_mbu_pct 88.871991391 above80_retained 4205 above100 0 optimized_above80 0 host_preserved 4362 physical_baseline_corrections 0 degraded_physical_baseline 0
+verified eta 100 service rows 160 archive matched; issue15 regression recorded max_mbu_pct 88.871991391 above80_retained 4205 above100 0 optimized_above80 0 host_preserved 4362 physical_baseline_corrections 0 degraded_physical_baseline 0
+verified eta 75 service rows 160 archive matched; issue15 regression recorded max_mbu_pct 88.871991391 above80_retained 4205 above100 0 optimized_above80 0 host_preserved 4362 physical_baseline_corrections 0 degraded_physical_baseline 0

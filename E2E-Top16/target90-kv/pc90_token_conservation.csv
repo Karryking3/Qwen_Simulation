@@ -1,0 +1,9 @@
+﻿model,hw,layout,comparison,prefix_tokens,computed_query_tokens,logical_context_tokens,input_tps_per_card,computed_tps_per_card,modeled_input_tokens_per_request,policy
+Q38,A3,TP2/PP4/DP1/EP2 @8192,fixed_original,116480,14592,131072,71166.410712055,7922.823067553,131071.99999999997,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q38,A3,TP1/PP1/DP8/EP8 @8192,researched,116480,14592,131072,115339.779709613,12840.561412984,131072.00000000265,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q38,A5,TP2/PP1/DP2/EP4 @8192,fixed_original,118144,12928,131072,101239.258551495,9985.518248024,131071.92857143149,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q38,A5,TP1/PP1/DP4/EP4 @8192,researched,118144,12928,131072,133709.666739303,13188.167675916,131071.92857143041,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q4,A3,TP1/PP2/DP1/EP1 @8192,fixed_original,117760,13312,131072,195075.693492831,19812.375120366,131071.99999999767,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q4,A3,TP1/PP2/DP1/EP1 @8192,researched,117760,13312,131072,275148.203035223,27944.739370765,131071.99999999923,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q4,A5,TP1/PP1/DP1/EP1 @8192,fixed_original,116736,14336,131072,184329.47431375,20161.036253066,131072.00000000265,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction
+Q4,A5,TP1/PP1/DP1/EP1 @8192,researched,116736,14336,131072,232018.034103995,25376.972480124,131072.00000000236,archive input TPS unchanged; computed TPS=input TPS*new tokens/tokens per request; no double reduction

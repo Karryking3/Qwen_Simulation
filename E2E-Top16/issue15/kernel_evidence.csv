@@ -1,0 +1,12 @@
+case,kernel,engine,calls,mean_us,accumulated_us,graph_node,scope,source,decision
+D1,_project_and_gram,AI_CORE,30,39.33,1179.9,GDN,D16 DP0 step 1,Issue 15 step breakdown,Recurrent projection and Gram distinct from input projection; exact old implementation unavailable
+D1,_verify_value_group,AI_VECTOR_CORE,30,63.58,1907.4,GDN,D16 DP0 step 1,Issue 15 step breakdown,Vector critical dependency; retain calibrated GDN composite
+D1,_prepare_commit_plan_kernel,,3,7.47,22.41,GDN commit auxiliary,D16 DP0 step 1,Issue 15 step breakdown,Plan before state commit; no separate calibrated graph price
+D1,_compact_conv_state_kernel,,3,36.47,109.41,GDN commit auxiliary,D16 DP0 step 1,Issue 15 step breakdown,Conv state compaction; no independently resolved cross-stream dependency
+D1,_commit_gdn_state_kernel,AI_VECTOR_CORE,3,1003.70,3011.10,GDN,D16 DP0 step 1,A3-Qwen4-Calibration/results/steps.csv:199,Commit activity included in archived D GDN calibration; no second critical-path charge
+D1,split_qkv_rmsnorm_mrope_kernel,,10,,,aux_qkv_prepare,D16 DP0 step 1,Issue 15 and extract_aux49.py,10 backbone; separate from QKV matrix and outside selected Top16
+D1,_qsa_rmsnorm_mrope_kernel,,13,,,aux_index_query,D16 DP0 step 1,Issue 15 and extract_aux49.py,10 backbone plus 3 draft expected from graph topology; timeline ownership unverified
+D1,_compress_qsa_groups_kernel,,13,,,aux_index_key,D16 DP0 step 1,Issue 15 and extract_aux49.py,10 backbone plus 3 draft expected from graph topology; fused with position and store in target graph
+P1,ChunkGatedDeltaRuleFwdPrepare,MIX_AIC,15,,,GDN,P16 PP0 step 1,A3-Qwen4-Calibration/extract.py and Issue 15,Per-kernel counters missing; do not scale whole kernel as Vector
+P1,ChunkFwdH,MIX_AIC,15,,,GDN,P16 PP0 step 1,A3-Qwen4-Calibration/extract.py and Issue 15,Keep state recurrence MAC and memory; split Vector timing missing
+P1,ChunkFwdO,MIX_AIC,15,,,GDN,P16 PP0 step 1,A3-Qwen4-Calibration/extract.py and Issue 15,Keep O mixing MAC and memory; split Vector timing missing

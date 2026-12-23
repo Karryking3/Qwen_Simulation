@@ -1,0 +1,17 @@
+{
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "archive": {
+    "manifest.json": "8b78ad0872bef5c1b2b3606f2a8f2cb520ba415a48b2b11847e1f4e1c22ef59b",
+    "actual_mtp_4_10.csv": "87676c033d06915e1e8c99a6ade06fc2cfd5edf1e73caab97b23550a04f20301",
+    "fixed_75_4_10.csv": "4e2aa43c909300cdf752aa2701b5322a55fbfd4cf4106afa338da0d6bbf29d6e"
+  },
+  "code_sha256": "d0af8fb456c1f1d732d7edb7ec749eeb2656b0e5c8e1bddf22f5247c9286c777",
+  "results": {
+    "gbsa_bytes.csv": "3688b958b1a07fa12ab1c5ac74d7b1ed4df9acb6f7253e75d4c449cf9061af5c",
+    "routing.csv": "8a77bdffa6f09aabaa6f123e5a91680e8bbaa7c1a711905109bf4c4a103071c9",
+    "operators.csv": "db6126c9c9f0ae12c33a5483ce8c668bbdfd54d400f4a7b6f6c034d513956884",
+    "candidates.csv": "c21f578483fb79f9a8c9c7806e10b6c2a6479cd5925568605d6dc9422901f3c7",
+    "service.csv": "207891371cb39c6150a98f65ebd3b476266b79dca3749e56be12e9232d6f8a58",
+    "decode_windows.csv": "445a1308f9aa8f65aa5b5f0612b54cd6d7510cc8d88d3220610c494893930a69"
+  }
+}

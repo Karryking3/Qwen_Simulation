@@ -1,0 +1,4 @@
+kernel,profile_calls,backbone_expected,draft_expected,graph_node,outside_top16,fused_boundary,known_missing,separate_service_delta
+split_qkv_rmsnorm_mrope_kernel,10,10,0,aux_qkv_prepare,yes,main QKV norm and RoPE; graph also prices draft preparation separately,no independent trace time,0
+_qsa_rmsnorm_mrope_kernel,13,10 inferred,3 inferred,aux_index_query,yes,indexer query norm and RoPE with quantization priced together,no independent trace time,0
+_compress_qsa_groups_kernel,13,10 inferred,3 inferred,aux_index_key,yes,indexer K 4-to-1 and position quant/store graph boundary,no independent trace time,0

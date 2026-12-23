@@ -1,0 +1,3 @@
+case,scope,calls,raw_query,target_query,mac_floor_us,mte_floor_us,vector_floor_us,overlap_lower_us,serial_sum_us,applied_to_service,local_batch,project_observed_us,verify_observed_us,verify_wall_sensitivity_us,serial_wall_sensitivity_us
+P1,Prepare+H+O aggregate counter sensitivity,15,7680,8192,205.13386666666665,741.3685333333333,433.95413333333335,741.3685333333333,1380.4565333333333,False,,,,,
+D1,project → verify wall timing sensitivity; not Vector busy time,30,4,4,,,,,,False,32,39.33,63.58,42.38666666666666,81.71666666666667

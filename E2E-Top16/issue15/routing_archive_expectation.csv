@@ -1,0 +1,4 @@
+tokens_local,topk,experts_total,dp,expected_local_rows,expected_active_experts,expected_local_padded,chunk_rows,source
+8192,8,256,1,65536.0,256.0,67455.9999954434,16,matrices49._expert random TopK expectation
+128,8,256,2,1024.0,127.96220719372349,2053.8957829587816,16,matrices49._expert random TopK expectation
+400,8,256,2,3200.0,127.99999999880716,4163.018713193394,16,matrices49._expert random TopK expectation

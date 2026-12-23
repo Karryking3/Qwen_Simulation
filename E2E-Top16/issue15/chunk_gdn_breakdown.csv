@@ -1,0 +1,7 @@
+component,cold_MiB,hbm80_theoretical_us,mac_us,vector_us,source
+Prepare,352,262.260437,,,a3_qwen_calibration.py:145-153
+H,224,166.893005,,,a3_qwen_calibration.py:145-153
+O,192,143.051147,,,a3_qwen_calibration.py:145-153
+cross-chunk,256,190.734863,,,a3_qwen_calibration.py:145-153
+state,2,1.490116,,,a3_qwen_calibration.py:145-153
+combined-profile,,,,433.954133,Vector-only 1.5x sensitivity on shape-scaled combined counters

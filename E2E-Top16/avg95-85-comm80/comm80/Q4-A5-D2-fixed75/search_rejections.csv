@@ -1,0 +1,3 @@
+﻿model,hw,case,cards,topology,tp,pp,dp,ep,layout,mode,scenario,candidates,rejected_kv,rejected_dispatch,slo_pass_unfiltered,default_slo_pass
+Q4,A5,D2,1,TP1/PP1/DP1/EP1,1,1,1,1,TP1/PP1/DP1/EP1,fixed75,baseline412,28,0,0,28,28
+Q4,A5,D2,1,TP1/PP1/DP1/EP1,1,1,1,1,TP1/PP1/DP1/EP1,fixed75,corrected,28,0,0,28,28

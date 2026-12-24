@@ -1,0 +1,192 @@
+case_mode,rule,shape_operator_records
+Q4-A3-D2-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",3213
+Q4-A3-D2-actual,"dtype peak, modeled tile padding and launch floor",1575
+Q4-A3-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",567
+Q4-A3-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",378
+Q4-A3-D2-actual,archive shape-calibrated Vector proxy and serial dispatch,378
+Q4-A3-D2-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,63
+Q4-A3-D2-actual,auxiliary host transfer unresolved; retain archived composite,63
+Q4-A3-D2-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",3213
+Q4-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor",1575
+Q4-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",567
+Q4-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",378
+Q4-A3-D2-fixed75,archive shape-calibrated Vector proxy and serial dispatch,378
+Q4-A3-D2-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,63
+Q4-A3-D2-fixed75,auxiliary host transfer unresolved; retain archived composite,63
+Q4-A5-D2-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",4437
+Q4-A5-D2-actual,"dtype peak, modeled tile padding and launch floor",2436
+Q4-A5-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",783
+Q4-A5-D2-actual,archive shape-calibrated Vector proxy and serial dispatch,522
+Q4-A5-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",261
+Q4-A5-D2-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,87
+Q4-A5-D2-actual,auxiliary host transfer unresolved; retain archived composite,87
+Q4-A5-D2-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",4437
+Q4-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor",2436
+Q4-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",783
+Q4-A5-D2-fixed75,archive shape-calibrated Vector proxy and serial dispatch,522
+Q4-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",261
+Q4-A5-D2-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,87
+Q4-A5-D2-fixed75,auxiliary host transfer unresolved; retain archived composite,87
+Q38-A3-D2-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",5355
+Q38-A3-D2-actual,"dtype peak, modeled tile padding and launch floor",2205
+Q38-A3-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",945
+Q38-A3-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",630
+Q38-A3-D2-actual,Q38 A3 attention counter provenance insufficient for independent Vector repricing,630
+Q38-A3-D2-actual,"dtype peak, modeled tile padding and launch floor; engineering proposal exceeds baseline, retain baseline if physical",420
+Q38-A3-D2-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,105
+Q38-A3-D2-actual,auxiliary host transfer unresolved; retain archived composite,105
+Q38-A3-D2-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",5355
+Q38-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor",2205
+Q38-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",945
+Q38-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",630
+Q38-A3-D2-fixed75,Q38 A3 attention counter provenance insufficient for independent Vector repricing,630
+Q38-A3-D2-fixed75,"dtype peak, modeled tile padding and launch floor; engineering proposal exceeds baseline, retain baseline if physical",420
+Q38-A3-D2-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,105
+Q38-A3-D2-fixed75,auxiliary host transfer unresolved; retain archived composite,105
+Q38-A5-D2-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",6426
+Q38-A5-D2-actual,"dtype peak, modeled tile padding and launch floor",3528
+Q38-A5-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",1128
+Q38-A5-D2-actual,archive shape-calibrated Vector proxy and serial dispatch,756
+Q38-A5-D2-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",384
+Q38-A5-D2-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,126
+Q38-A5-D2-actual,auxiliary host transfer unresolved; retain archived composite,126
+Q38-A5-D2-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",6426
+Q38-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor",3528
+Q38-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",1128
+Q38-A5-D2-fixed75,archive shape-calibrated Vector proxy and serial dispatch,756
+Q38-A5-D2-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",384
+Q38-A5-D2-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,126
+Q38-A5-D2-fixed75,auxiliary host transfer unresolved; retain archived composite,126
+Q4-A3-P1-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",99
+Q4-A3-P1-both,"dtype peak, modeled tile padding and launch floor",49
+Q4-A3-P1-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",26
+Q4-A3-P1-both,"Vector work scaled from profile shape, 1.5× sensitivity; max overlapping floors",8
+Q4-A3-P1-both,archive shape-calibrated Vector proxy and serial dispatch,8
+Q4-A3-P1-both,retain GDN aggregate; unresolved split/commit attribution and overlap,4
+Q4-A3-P1-both,retain prior target with physical Cube bound,2
+Q4-A3-P2-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",785
+Q4-A3-P2-both,"dtype peak, modeled tile padding and launch floor",385
+Q4-A3-P2-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",240
+Q4-A3-P2-both,archive shape-calibrated Vector proxy and serial dispatch,96
+Q4-A3-P2-both,retain GDN aggregate; unresolved split/commit attribution and overlap,32
+Q4-A3-P2-both,auxiliary host transfer unresolved; retain archived composite,16
+Q4-A3-P3-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",99
+Q4-A3-P3-both,"dtype peak, modeled tile padding and launch floor",49
+Q4-A3-P3-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",30
+Q4-A3-P3-both,archive shape-calibrated Vector proxy and serial dispatch,12
+Q4-A3-P3-both,retain GDN aggregate; unresolved split/commit attribution and overlap,4
+Q4-A3-P3-both,auxiliary host transfer unresolved; retain archived composite,2
+Q4-A3-D1-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",15300
+Q4-A3-D1-actual,"dtype peak, modeled tile padding and launch floor",7500
+Q4-A3-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",2400
+Q4-A3-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1800
+Q4-A3-D1-actual,archive shape-calibrated Vector proxy and serial dispatch,1500
+Q4-A3-D1-actual,"Vector work scaled from profile shape, 1.5× sensitivity; max overlapping floors",600
+Q4-A3-D1-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,300
+Q4-A3-D1-actual,retain prior target with physical Cube bound,300
+Q4-A3-D1-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",15300
+Q4-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor",7500
+Q4-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",2400
+Q4-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1800
+Q4-A3-D1-fixed75,archive shape-calibrated Vector proxy and serial dispatch,1500
+Q4-A3-D1-fixed75,"Vector work scaled from profile shape, 1.5× sensitivity; max overlapping floors",600
+Q4-A3-D1-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,300
+Q4-A3-D1-fixed75,retain prior target with physical Cube bound,300
+Q4-A5-P1-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",73
+Q4-A5-P1-both,"dtype peak, modeled tile padding and launch floor",37
+Q4-A5-P1-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",16
+Q4-A5-P1-both,archive shape-calibrated Vector proxy and serial dispatch,8
+Q4-A5-P1-both,retain GDN aggregate; unresolved split/commit attribution and overlap,2
+Q4-A5-P1-both,auxiliary host transfer unresolved; retain archived composite,2
+Q4-A5-P2-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",591
+Q4-A5-P2-both,"dtype peak, modeled tile padding and launch floor",289
+Q4-A5-P2-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",128
+Q4-A5-P2-both,archive shape-calibrated Vector proxy and serial dispatch,64
+Q4-A5-P2-both,retain GDN aggregate; unresolved split/commit attribution and overlap,16
+Q4-A5-P2-both,auxiliary host transfer unresolved; retain archived composite,16
+Q4-A5-P3-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",75
+Q4-A5-P3-both,"dtype peak, modeled tile padding and launch floor",37
+Q4-A5-P3-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",16
+Q4-A5-P3-both,archive shape-calibrated Vector proxy and serial dispatch,8
+Q4-A5-P3-both,retain GDN aggregate; unresolved split/commit attribution and overlap,2
+Q4-A5-P3-both,auxiliary host transfer unresolved; retain archived composite,2
+Q4-A5-D1-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",20196
+Q4-A5-D1-actual,"dtype peak, modeled tile padding and launch floor",11088
+Q4-A5-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",3564
+Q4-A5-D1-actual,archive shape-calibrated Vector proxy and serial dispatch,2376
+Q4-A5-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1188
+Q4-A5-D1-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,396
+Q4-A5-D1-actual,auxiliary host transfer unresolved; retain archived composite,396
+Q4-A5-D1-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",20196
+Q4-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor",11088
+Q4-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",3564
+Q4-A5-D1-fixed75,archive shape-calibrated Vector proxy and serial dispatch,2376
+Q4-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1188
+Q4-A5-D1-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,396
+Q4-A5-D1-fixed75,auxiliary host transfer unresolved; retain archived composite,396
+Q38-A3-P1-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",163
+Q38-A3-P1-both,"dtype peak, modeled tile padding and launch floor",81
+Q38-A3-P1-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",50
+Q38-A3-P1-both,Q38 A3 attention counter provenance insufficient for independent Vector repricing,20
+Q38-A3-P1-both,retain GDN aggregate; unresolved split/commit attribution and overlap,8
+Q38-A3-P1-both,auxiliary host transfer unresolved; retain archived composite,2
+Q38-A3-P2-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",1297
+Q38-A3-P2-both,"dtype peak, modeled tile padding and launch floor",641
+Q38-A3-P2-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",400
+Q38-A3-P2-both,Q38 A3 attention counter provenance insufficient for independent Vector repricing,160
+Q38-A3-P2-both,retain GDN aggregate; unresolved split/commit attribution and overlap,64
+Q38-A3-P2-both,auxiliary host transfer unresolved; retain archived composite,16
+Q38-A3-P3-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",163
+Q38-A3-P3-both,"dtype peak, modeled tile padding and launch floor",81
+Q38-A3-P3-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",50
+Q38-A3-P3-both,Q38 A3 attention counter provenance insufficient for independent Vector repricing,20
+Q38-A3-P3-both,retain GDN aggregate; unresolved split/commit attribution and overlap,8
+Q38-A3-P3-both,auxiliary host transfer unresolved; retain archived composite,2
+Q38-A3-D1-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",31671
+Q38-A3-D1-actual,"dtype peak, modeled tile padding and launch floor",13389
+Q38-A3-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",5589
+Q38-A3-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",3726
+Q38-A3-D1-actual,Q38 A3 attention counter provenance insufficient for independent Vector repricing,3726
+Q38-A3-D1-actual,"dtype peak, modeled tile padding and launch floor; engineering proposal exceeds baseline, retain baseline if physical",2136
+Q38-A3-D1-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,621
+Q38-A3-D1-actual,auxiliary host transfer unresolved; retain archived composite,621
+Q38-A3-D1-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",31671
+Q38-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor",13389
+Q38-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",5589
+Q38-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",3726
+Q38-A3-D1-fixed75,Q38 A3 attention counter provenance insufficient for independent Vector repricing,3726
+Q38-A3-D1-fixed75,"dtype peak, modeled tile padding and launch floor; engineering proposal exceeds baseline, retain baseline if physical",2136
+Q38-A3-D1-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,621
+Q38-A3-D1-fixed75,auxiliary host transfer unresolved; retain archived composite,621
+Q38-A5-P1-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",70
+Q38-A5-P1-both,"dtype peak, modeled tile padding and launch floor",37
+Q38-A5-P1-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",16
+Q38-A5-P1-both,archive shape-calibrated Vector proxy and serial dispatch,8
+Q38-A5-P1-both,retain GDN aggregate; unresolved split/commit attribution and overlap,2
+Q38-A5-P1-both,auxiliary host transfer unresolved; retain archived composite,2
+Q38-A5-P2-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",560
+Q38-A5-P2-both,"dtype peak, modeled tile padding and launch floor",289
+Q38-A5-P2-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",128
+Q38-A5-P2-both,archive shape-calibrated Vector proxy and serial dispatch,64
+Q38-A5-P2-both,retain GDN aggregate; unresolved split/commit attribution and overlap,16
+Q38-A5-P2-both,auxiliary host transfer unresolved; retain archived composite,16
+Q38-A5-P3-both,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",71
+Q38-A5-P3-both,"dtype peak, modeled tile padding and launch floor",37
+Q38-A5-P3-both,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",16
+Q38-A5-P3-both,archive shape-calibrated Vector proxy and serial dispatch,8
+Q38-A5-P3-both,retain GDN aggregate; unresolved split/commit attribution and overlap,2
+Q38-A5-P3-both,auxiliary host transfer unresolved; retain archived composite,2
+Q38-A5-D1-actual,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",23562
+Q38-A5-D1-actual,"dtype peak, modeled tile padding and launch floor",12936
+Q38-A5-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",4152
+Q38-A5-D1-actual,archive shape-calibrated Vector proxy and serial dispatch,2772
+Q38-A5-D1-actual,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1392
+Q38-A5-D1-actual,retain GDN aggregate; unresolved split/commit attribution and overlap,462
+Q38-A5-D1-actual,auxiliary host transfer unresolved; retain archived composite,462
+Q38-A5-D1-fixed75,"pure Vector 1.5x on variable work; preserve launch, work and HBM90",23562
+Q38-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor",12936
+Q38-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain",4152
+Q38-A5-D1-fixed75,archive shape-calibrated Vector proxy and serial dispatch,2772
+Q38-A5-D1-fixed75,"dtype peak, modeled tile padding and launch floor; calibrated Vector and tile fill/drain; engineering proposal exceeds baseline, retain baseline if physical",1392
+Q38-A5-D1-fixed75,retain GDN aggregate; unresolved split/commit attribution and overlap,462
+Q38-A5-D1-fixed75,auxiliary host transfer unresolved; retain archived composite,462

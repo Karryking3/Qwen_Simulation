@@ -1,0 +1,9 @@
+model,hw,case,mode,scope,eta85_same_gate_tps,eta85_ms,eta85_layout,eta85_clients,eta85_mean_local,eta85_gate_local,source
+Q38,A3,D2,actual,researched_default_mean,2532.2732590027495,14.206390131341452,TP1/PP1/DP8/EP8,223,17.956388782335125,18,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A3,D2,fixed75,researched_default_mean,2243.133359330336,15.99651199313742,TP1/PP1/DP8/EP8,214,17.91039171162629,18,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A5,D2,actual,researched_default_mean,2279.301558721984,9.765598605788595,TP1/PP1/DP4/EP4,204,20.96467985057643,21,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A5,D2,fixed75,researched_default_mean,2494.888170334229,8.883067014086762,TP1/PP1/DP4/EP4,215,20.873803936230615,21,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A3,D1,actual,researched_default_mean,4441.338290189489,19.99913943756872,TP1/PP1/DP8/EP8,396,39.42760554969118,103,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A3,D1,fixed75,researched_default_mean,4071.317059813137,19.998582586395198,TP1/PP1/DP8/EP8,363,36.141766978983696,103,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A5,D1,actual,researched_default_mean,5909.203957719257,18.04850960567554,TP1/PP1/DP4/EP4,337,80.13880953500666,81,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"
+Q38,A5,D1,fixed75,researched_default_mean,5891.684987664898,18.104930169235004,TP1/PP1/DP4/EP4,337,80.15099794870002,81,"eacad7e eta85, new common KV/dispatch limit, mean residency proxy; peak unknown"

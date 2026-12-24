@@ -1,0 +1,13 @@
+comm80 435578 192 117
+comm100 435578 192 117
+boundary 435578 192 117
+boundary80 435578 192 117
+20 cases, 448 Top16 rows, links 140
+communication 4480 EP overlap delta 168 maximum {'case': 'Q38-A3-D1', 'mode': 'actual', 'layout': 'TP2/PP1/DP4/EP8', 'b': '207', 'query': '4', 'history': '16380', 'stage': '0', 'raw_comm_delta_ms': '3.208497707', 'ep_overlap_delta_ms': '0.798143825', 'total_exposed_delta_ms': '4.006641532'} Q4-A3-P1 stage0 0.213995102 Q4-A5 zero fixed cases 5
+e9a5b37a15ffdd75b44500ac66bbc92b89346bf04e49c5f1afe6c8f50a6caabd E2E-Top16/issue15-full20/REVIEW.md
+cecd217fab3531dc0e35c3d63cc0aec7929419be32e5e511ec99c69e15222876 E2E-Top16/issue15-full20/SHA256SUMS
+git status --short
+ M E2E-Top16/issue15-full20/REVIEW.md
+ M E2E-Top16/issue15-full20/SHA256SUMS
+?? E2E-Top16/avg95-85-comm80/
+git diff --name-only 366fe75 -- E2E-Top16/target90-kv

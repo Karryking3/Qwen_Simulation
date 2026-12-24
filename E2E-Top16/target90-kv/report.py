@@ -99,8 +99,24 @@ def main(*, write_data=True):
                for r in read(HERE/"eta85_same_gate.csv")}
     peak_note=("**Qwen3.8 D 峰值缺证。** 保守筛选把全组客户端数作为单 DP 峰值上界。"
                "未通过只表示在该上界下无法保证容量，不能据此断言 OOM 或实机上限。"
-               "原布局固定回放尚未证明部署可行。保守重搜值用于容量风险诊断，不作为主性能预测。")
+               "原布局固定回放尚未证明部署可行。保守筛选值用于容量风险诊断，不作为主性能预测。")
     q38_d2=[]
+    def gain(value, reference):
+        return percent(100*(float(value)/float(reference)-1)) if value and reference else "—"
+
+    published={(r["model"],r["hw"],r["case"],r["mode"],r["comparison"]):r
+               for r in read(HERE/"comparisons.csv")}
+    headings=("场景","原布局","原 RR / 客户端","实测 TPS/卡","上版 80/75 TPS/卡","本版 90% TPS/卡",
+              "上版较实测","本版较实测","本版较上版")
+    selection_headers=("场景","采信率","上版已发布择优 TPS/卡","上版布局 / RR 或客户端",
+                       "本版筛选后 TPS/卡","本版布局 / RR 或客户端","筛选条件")
+    comparison_note=("主表固定原布局、原负载，D 采用原 MTP 采信率。P 计逻辑输入 TPS/物理卡，"
+                     "D 计稳态有效输出 TPS/物理卡。上版为 Full20 η85，P 使用 MBU 80% / MFU 75%，"
+                     "D 使用 MBU 80% 并保留算力约束。— 表示缺少对应值。")
+    selection_note=("择优结果允许在满足时延目标及相应显存条件的候选中重新选择布局和负载。"
+                    "上版 Q38 D 采用发布时的连续均值筛选值，本版纯 D 另筛 KV 容量与调度，因此两列可能对应不同布局、负载和准入范围。"
+                    "Q38 的全组客户端压到单 DP 仅用于容量风险参考。")
+    selections=[]
     summary=[]
     comparisons=[]
     memory=[]
@@ -129,7 +145,7 @@ def main(*, write_data=True):
                 if r["layout"]==fixed["layout"])
             headers=("平台","原布局","全组客户端 / DP 数","主 KV 与状态口径",
                      "实测 TPS/卡 / TPOT ms","原布局 90% 回放 TPS/卡 / TPOT ms",
-                     "单 DP 保守重搜 TPS/卡 / TPOT ms","重搜布局 / 客户端")
+                     "单 DP 保守筛选 TPS/卡 / TPOT ms","筛选后布局 / 客户端")
             row=(hw,fixed["layout"],f"{fixed['clients']} / {fixed['dp']}",fmt,
                  f"{num(fixed['historical_tps'])} / {num(fixed['historical_ms'])}",
                  f"{num(fixed['tps'])} / {num(fixed['mean_ms'])}",
@@ -140,14 +156,18 @@ def main(*, write_data=True):
                      " · ".join((f"[双平台对照](../REVIEW.md#q38-d128k)",
                                  f"[原布局服务明细](../data/{id}-actual/candidates.csv)")),""]
 
-        summary.append((f"[{id}](cases/{id}.md)",num(base["tps"]),num(fixed["tps"]),
-                        num(winner["tps"]),num(winner["mean_ms"]),str(winner.get("local_peak_or_upper") or "—"),
-                        str(winner.get("kv_capacity_local") or "—"),str(fixed.get("kv_bound_pass") or "—")))
-        text+=[table(("4.12 固定 TPS/卡","目标90固定 TPS/卡","目标90硬约束重搜 TPS/卡","重搜时延 ms","固定容量关"),
-                     [summary[-1][1:5]+(summary[-1][-1],)]),"",
-               "P 使用逻辑输入 TPS 与 TTFT。D 使用稳态有效输出 TPS 与 TPOT。固定超限行仅供同条件回放，不作可部署结果。","",
-               "## 2. Top16 算子耗时与硬件利用率明细","",
-               "采用同一代表形状的图原价与修正价。MFU 仅按 Cube 工作量反推。老采样名与模型名区分。",""]
+        source=published[(*k,modes[0],"fixed_original")]
+        measured=source["historical_tps"]
+        old=source["old_eta85_published_tps"]
+        new=source["tps"]
+        summary.append((f"[{id} · {CASE_NAMES[case]}](cases/{id}.md)",source["layout"],
+                        source["clients"] if d else num(source["rr"]),
+                        num(measured),num(old),num(new),gain(old,measured),gain(new,measured),gain(new,old)))
+        text[6:6]=[comparison_note,"",table(headings[1:],[summary[-1][1:]]),"",
+                   "固定超限行仅供同条件回放，不作可部署结果。",""]
+        text+=["## 2. Top16 算子耗时与硬件利用率明细","",
+               "图基准与修正采用耗时取自同一代表形状和调用。MFU 仅按 Cube 工作量反推，纯 Vector 不填 MFU。",""]
+        case_selections=[]
         tablerows=[]
         details=[]
         for mode in modes:
@@ -167,7 +187,7 @@ def main(*, write_data=True):
                     percent(r.get("historical_mbu_pct"))+" → "+percent(r.get("corrected_mbu_pct"))))
                 details.append((mode_label(mode),r["rank"],r.get("calls"),r.get("charge_calls"),
                     num(r.get("historical_step_us"))+" → "+num(r.get("corrected_step_us")),
-                    r.get("restriction"),r.get("profiling_source")))
+                    r.get("restriction"),str(r.get("profiling_source") or "").replace("4.12 original layout operator costs","归档原布局算子成本")))
             text+=[f"### {mode_label(mode)}","",table(("模块位置（含排名）","算子名（含来源）","图基准 μs","修正采用 μs","MFU（前后）","MBU（前后）"),values),""]
             scopes=("fixed_original","researched","researched_kv","researched_default_dispatch") if d else ("fixed_original","researched")
             budget_rows={r["layout"]:r for r in read(folder/"kv_budget.csv")} if d else {}
@@ -179,8 +199,8 @@ def main(*, write_data=True):
                     old_scope="researched"
                 prior=accepted.get((*k,mode,old_scope,"corrected"))
                 base=data[(*k,mode,scope,"baseline412")]
-                label={"fixed_original":"固定原负载","researched":"筛选前搜索诊断" if d else "重搜",
-                       "researched_kv":"KV 硬约束重搜","researched_default_dispatch":"KV 与默认调度重搜"}[scope]
+                label={"fixed_original":"固定原负载","researched":"筛选前诊断" if d else "择优",
+                       "researched_kv":"通过 KV 容量筛选","researched_default_dispatch":"通过 KV 容量及调度筛选"}[scope]
                 fairness=same_gate.get((*k,mode,scope))
                 same_tps=(fairness["eta85_same_gate_tps"] if fairness else
                           prior["tps"] if prior and (scope=="fixed_original" or not d) else None)
@@ -217,13 +237,23 @@ def main(*, write_data=True):
                             rejected_kv_in_layout=rejects[row["layout"]]["rejected_kv"],
                             input_graph_preselection_tps=data[(*k,mode,"researched","corrected")]["tps"]))
                 comparisons.append(comparison)
-                tablerows.append((mode_label(mode)+" · "+label,num(base["tps"]),num(prior["tps"]) if prior else "—",num(same_tps),
+                if scope==primary:
+                    previous_scope="researched_default_mean" if d and model=="Q38" else scope
+                    previous=accepted[(*k,mode,previous_scope,"corrected")]
+                    previous_load=previous["clients"] if d else num(previous["rr"])
+                    condition=("全组客户端作单 DP 上界，仅风险参考" if d and model=="Q38"
+                               else "KV 峰值容量及调度" if d else "时延与归档显存条件")
+                    case_selections.append((summary[-1][0],mode_label(mode),num(previous["tps"]),
+                                            f"{previous['layout']} / {previous_load}",num(row["tps"]),
+                                            f"{row['layout']} / {row['clients'] if d else num(row['rr'])}",condition))
+                tablerows.append((mode_label(mode)+" · "+label,num(prior["tps"]) if prior else "—",num(same_tps),
                     num(row["tps"]),num(row["mean_ms"]),num(row.get("ttft_ms")),row["layout"],row["clients"],
                     row.get("local_peak_or_upper"),row.get("kv_bound_pass")))
             assert len(top)==16
+        selections.extend(case_selections)
         text+=["## 3. 完整服务指标与 KV 容量","",
-               "η85 为 eacad7e 的参考列。固定原负载为同条件对照。重搜两版容量准入域可能不同。筛选前诊断仍使用归档图容量范围。",
-               "",table(("口径","4.12 TPS","已发布η85 TPS","同门槛η85 TPS","目标90 TPS","TTFT/TPOT ms","D TTFT ms","布局","客户端","局部峰/上界","KV通过"),tablerows),""]
+               "η85 为 eacad7e 的参考列。固定原负载为同条件对照。两版择优容量准入域可能不同。筛选前诊断仍使用归档图容量范围。",
+               "",table(("口径","归档 η85 参考 TPS","同门槛η85 TPS","目标90 TPS","TTFT/TPOT ms","D TTFT ms","布局","客户端","局部峰/上界","KV通过"),tablerows),"",selection_note,"",table(selection_headers[1:],[r[1:] for r in case_selections]),""]
         if d:
             focus=[r for r in memory if tuple(r[x] for x in ("model","hw","case"))==k]
             text+=[table(("采信率","单序列 B","净池与类型","单DP容量","局部峰/保守上界","剩余槽","预算剩余 GiB","剔除数","限制"),
@@ -249,9 +279,8 @@ def main(*, write_data=True):
         write_csv("comparisons.csv",comparisons)
         write_csv("kv_winners.csv",memory)
         write_csv("service.csv",comparisons)
-    headings=("Case","4.12 固定 TPS/卡","目标90固定 TPS/卡","硬约束重搜 TPS/卡","TTFT/TPOT ms","局部峰或上界","单DP KV容量","原负载KV通过")
     review=["# Target90 + KV 审阅","", "[总览](README.md) · [同条件及旧η85对照](comparisons.csv) · [容量赢家](kv_winners.csv)","",
-            "## 20 组结果","",table(headings,summary),"",
+            "## 20 组结果","",table(headings,summary),"",comparison_note,"","## 布局与负载择优对照","",selection_note,"",table(selection_headers,selections),"",
             "## 同门槛定价对照","",
             "容量及调度准入相同的 η85 回放与目标90列以下表为准。旧发布赢家另见服务总表。",
             "",table(("模型","硬件","场景","采信率","同门槛 η85 TPS/卡","目标90 TPS/卡","仅定价变化"),
@@ -264,13 +293,13 @@ def main(*, write_data=True):
     legacy=f"[Full20 总览]({reference}/README.md) · [Full20 总审阅]({reference}/REVIEW.md) · [校验清单](SHA256SUMS)"
     calibration=[
         "## 本轮校准做了哪些变动","",
-        "standard 给出 Top16 原理想，#15 在 Qwen4 A3 P16K／D16K 做两例回归，Full20 推广到 20 组并以 η85 为主档。Target90 沿用 4.12 基线、冻结服务校准及归档形状。","",
+        "standard 给出 Top16 原理想，#15 在 Qwen4 A3 P16K／D16K 做两例回归，Full20 推广到 20 组并以 η85 为主档。Target90 沿用冻结服务校准及归档形状。","",
         "- P/D 都从同一采用耗时反算 MFU 与 MBU。计算与 HBM 目标均为 90%，保留分块、MIX、串行 dispatch 和启动下限，计算分母不叠乘 η85。",
         "- 纯 Vector 的 1.5 倍只作用可变部分。宿主搬运、GDN 复合提交及缺证拆分维持归档边界。η 是计算约束参数，D 的原采信率和固定 75% 分别改变有效输出。",
-        "- D 重搜按最紧 rank 做 KV 门禁，逐序列计入取整、状态及草稿。固定超限行只作同条件回放，不作可部署结果。Q38 用单 DP 保守上界，实际峰值尚缺证。","",
-        "同条件示例为 **Qwen4 A3 D16K**，原布局 TP1/PP1/DP2/EP2、54 客户端、原 MTP 采信率 56.4308388%。4.12 基线、standard 原理想、Full20 η85 和 Target90 分别为 **2,915.854、4,599.678、3,986.783、4,098.949 输出 TPS/物理卡**。见 [旧版固定负载三价]("+reference+"/fixed_prior_ideal.csv) 和 [新版案例](cases/Q4-A3-D1.md)。","",
+        "- D 择优按最紧 rank 做 KV 门禁，逐序列计入取整、状态及草稿。固定超限行只作同条件回放，不作可部署结果。Q38 用单 DP 保守上界，实际峰值尚缺证。","",
+        "同条件示例为 Qwen4 A3 D16K，原布局 TP1/PP1/DP2/EP2、54 客户端、原 MTP 采信率 56.4308388%。实测、上版及本版见 [案例主表](cases/Q4-A3-D1.md)。","",
     ]
-    review[4:4]=[legacy,"","## 核查范围","","20 组案例、28 张 Top16 表、448 行，覆盖 D 双采信率，固定负载与重搜均保留。",""]+calibration
+    review[4:4]=[legacy,"","## 核查范围","","20 组案例、28 张 Top16 表、448 行，覆盖 D 双采信率，固定负载与择优均保留。",""]+calibration
     review+=["","## 专项核查","",
         "[最紧 rank 显存账](kv_rank_ledger.csv) · [D 赢家与筛选前对照](kv_winners.csv) · [η85 同门槛原表](eta85_same_gate.csv) · [MIX 校验](verify_mixed.log) · [运行核验](verify.log)","",
         "PC90 只对 P 的缓存前缀生效。守恒表核对 prefix + query = 131,072，纯 D 不给前缀抵扣。","",
@@ -285,14 +314,14 @@ def main(*, write_data=True):
         "以下均用原 MTP 采信率。客户端除以 DP 得到的是均分客户端数。服务模型用全组平均解码驻留除以 DP 估算局部步时，二者都缺乏瞬时峰值证据。","",
         table(headers,q38_d2),"",
         "[A3 案例](cases/Q38-A3-D2.md) · [A5 案例](cases/Q38-A5-D2.md) · [服务原表](data/service.csv) · [最紧 rank 显存账](kv_rank_ledger.csv)",""]
-    index=review.index("## 20 组结果")
+    index=review.index("## 布局与负载择优对照")
     review[index:index]=diagnostic
     write(HERE/"REVIEW.md",review)
     readme=["# 90% 算力与带宽目标 · 20 组 KV 容量复算","",
             "[总审阅](REVIEW.md) · [服务原表](data/service.csv) · [同负载与旧η85](comparisons.csv) · [D 容量赢家](kv_winners.csv)","",
             "## 复算","",
             "从仓库根目录执行 python3 -B E2E-Top16/target90-kv/run.py --out /tmp/target90-replay。report.py 校验目录内 data 并生成报告。","",
-            "## 20 组可点击总表","",table(headings,summary),"",
+            "## 20 组可点击总表","",table(headings,summary),"",comparison_note,"","## 布局与负载择优对照","",selection_note,"",table(selection_headers,selections),"",
             "## 容量与证据约束","",
             "- D 每个候选在 SLO 优先选择前先筛 KV 局部容量，默认档再筛调度。筛选前诊断保留归档可回放的形状范围。Q4 的局部峰是归档均衡 DP 轨迹的 ceil(全组峰/DP)。Q38 缺瞬时峰与分配证据，硬筛以所有客户端可同时落在一个 DP 作为保守上界，因此可能比工程可部署容量低。原部署回放若超上界只作条件值。",
             "- A5 采用归档 slab block 与单 die 净池，权重、图和运行时已经扣除。Q4 使用 3838 可运营块与模型块池的较小值。Q38 的 BF16 草稿与主干 C8 差异已含 block 字节。序列预留输入及 1024 输出，另有状态、PLE、草稿与对齐预留。D 长度扫描按 512/1023 尾段检查。无独立实测 block 数据的拓扑仍是条件值。",
@@ -315,7 +344,7 @@ def main(*, write_data=True):
         "[校准变动与同条件示例](REVIEW.md#本轮校准做了哪些变动) · [专项核查](REVIEW.md#专项核查)",""]
     index=readme.index("## 容量与证据约束")
     readme[index:index]=groups
-    index=readme.index("## 20 组可点击总表")
+    index=readme.index("## 布局与负载择优对照")
     readme[index:index]=diagnostic
     write(HERE/"README.md",readme)
     print("cases=20","top16 rows",total_top,"service rows",len(data),"D verified winners",len(memory),dict(counts))

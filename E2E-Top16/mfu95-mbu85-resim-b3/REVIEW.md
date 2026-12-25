@@ -545,3 +545,88 @@ $$
 $$
 \Delta t_{\text{visible}} = \rho \times 33.65\ \mu\text{s/层}
 $$
+
+---
+
+## 五、Top16 算子 MFU / MBU 分析与计算逻辑
+
+本章说明 20 组 Case Top16 明细表中全部算子的 **MFU（矩阵算力利用率）**、**MBU（显存带宽利用率）** 以及 **本轮逐核 95/85（`E4`：Cube 95%、HBM 85%、通信带宽 0.8×）实际生效耗时** 的计算逻辑。
+
+> **命名与统计口径说明**：
+> 1. **算子全集**：20 组 Case（共 $20 \times 16 = 320$ 个槽位）共出现 **37 个唯一算子身份**（含 35 个计算图计费节点与 2 个已并入其他节点计费的实测占位算子）。
+> 2. **双套展示名**：明细表中，源自历史实测榜单的槽位展示**实测 Kernel 名**（如 `QuantBatchMatmulV3`、`GroupedMatmul`、`GenericBlockSparseAttention`），由归档计算图模型排序补齐的槽位展示**模型逻辑节点名**（如 `GDN_in`、`GMM1`、`QSA`）；下文每类均同时列出两套名称的对应关系。
+> 3. **通信倍率边界**：`E4` 的通信 `0.8×` 仅作用于 Stage 级通信耗时与 EP 通信遮蔽重算，不改变单算子核内执行耗时 $t_{\text{corr}}$ 及其 MFU / MBU。
+
+---
+
+### 一、通用指标公式、硬件基准与全局收敛护栏
+
+#### 1. 单 Rank 硬件峰值基准
+仿真按单计算 Rank 定价（A3 单卡含 2 个 Die/Rank，以下为单 Die 指标；A5 为单卡指标）：
+
+| 硬件 | 8-bit Cube 峰值 $P_{\text{Cube},8}$ | 16-bit Cube 峰值 $P_{\text{Cube},16}$ | FP32 Vector 峰值 $P_{\text{Vec}}$ | HBM 带宽 $B_{\text{HBM}}$（二进制） | HBM 带宽折算（十进制） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **A3** | `752 TOPS` (`INT8 MMA`) | `353.9 TOPS` (`BF16`) | `11 TFLOPS` | `1.6 TiB/s` | `1.7592 TB/s` |
+| **A5** | `865 TOPS` (`MXFP8 MMA`) | `432.0 TOPS` (`BF16`) | `27 TFLOPS` | `4.0 TiB/s` | `4.3980 TB/s` |
+
+#### 2. 物理极限耗时与 MFU / MBU 统一定义
+记单次调用的有效逻辑 Cube 浮点运算量为 $F_{\text{cube}}$（单位：$\text{FLOPs}$），对应数据类型的 Cube 峰值算力为 $P_{\text{Cube}}$（单位：$\text{TOPS} = 10^{12}\ \text{OP/s}$），设备侧有效 HBM 读写字节数为 $N_{\text{hbm}}$（单位：$\text{Bytes}$），HBM 物理带宽为 $B_{\text{HBM}}$（单位：$\text{TiB/s} = 2^{40}\ \text{B/s}$）：
+
+- **100% 物理极限耗时（单位：$\mu\text{s}$）**：
+  
+$$
+t_{\text{cube,phys}} = \begin{cases} \dfrac{F_{\text{cube}}}{P_{\text{Cube}} \times 10^6}, & \text{含 Cube 计算算子} \\[6pt] 0, & \text{无 Cube 计算算子} \end{cases}, \qquad t_{\text{hbm,phys}} = \frac{N_{\text{hbm}} \times 10^6}{B_{\text{HBM}} \times 2^{40}}
+$$
+
+  
+$$
+t_{\text{phys\_floor}} = \max\!\left(t_{\text{cube,phys}},\ t_{\text{hbm,phys}}\right)
+$$
+
+
+- **本轮 95/85（`E4`）单核 Roofline 基础下限（$\eta_{\text{cube}} = 0.95,\ \eta_{\text{hbm}} = 0.85$）**：
+  
+$$
+t_{\text{cube,95}} = \frac{t_{\text{cube,phys}}}{0.95}, \qquad t_{\text{hbm,85}} = \frac{t_{\text{hbm,phys}}}{0.85}
+$$
+
+
+- **优化前（基准 $t_{\text{old}}$）与优化后（本次生效耗时 $t_{\text{corr}}$）的 MFU / MBU**：
+  
+$$
+\text{MFU}_{\text{前}} = \frac{t_{\text{cube,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MFU}_{\text{后}} = \frac{t_{\text{cube,phys}}}{t_{\text{corr}}} \times 100\% \quad (\text{无 Cube 算子记为 }\text{“—”})
+$$
+
+  
+$$
+\text{MBU}_{\text{前}} = \frac{t_{\text{hbm,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MBU}_{\text{后}} = \frac{t_{\text{hbm,phys}}}{t_{\text{corr}}} \times 100\%
+$$
+
+
+#### 3. 全局最终耗时收敛护栏（物理保底 + 不劣化原则）
+设各类算子按自身工程约束求得的耗时下限提案为 $t_{\text{prop}}$：
+- **非冻结算子**（`model_frozen = False`）：
+  
+$$
+t_{\text{corr}} = \max\!\Big(t_{\text{phys\_floor}},\ \min\!\big(t_{\text{old}},\ t_{\text{prop}}\big)\Big)
+$$
+
+  > **基线保持说明**：在小 Batch / 窄形状下，若模型保守工程下限 $t_{\text{prop}} > t_{\text{old}}$（历史基线已优于通用分块/尾项下限且未违背物理极限 $t_{\text{phys\_floor}}$），则保留原基线 $t_{\text{corr}} = t_{\text{old}}$ 不反向劣化（如 `Q38-A3-D2` 的 `Router`、`Q4-A5-D1/D2` 的 `GMM1` 及部分 Decode 下的 `Shared_up/down`，明细表“受限说明”中亦简记为保持原耗时/冻结）。
+- **冻结算子**（`model_frozen = True`）：
+  
+$$
+t_{\text{corr}} = \max\!\big(t_{\text{old}},\ t_{\text{phys\_floor}}\big) = t_{\text{old}}
+$$
+
+
+---
+
+### 二、37 个 Top16 算子分类总览
+
+| 类别 | 计算特征与 `E4` 约束机制 | 覆盖节点数 | 覆盖的逻辑节点 `node`（括号内为明细表出现的实测算子名） |
+| --- | --- | ---: | --- |
+| **类别 1** | 纯矩阵投影（Roofline 95/85 + 分块填充 + 启动下限） | **9** | **8-bit (4)**：`GDN_in` / `QKV` / `QSA_out` / `Index_proj`（`QuantBatchMatmulV3`）<br>**BF16 (5)**：`GDN_out`（`MatMulV2`/`MatMulV3`）、`Router`（`MatMulV3`）、`PLE`（`MatMulV3`）、`Head`、`draft_Head` |
+| **类别 2** | 矩阵 + 片上 Vector 协同与单波次排空尾项（MoE 专家与共享专家） | **4** | **W4A8 分组 (2)**：`GMM1`（`GroupedMatmul`/`GroupedMatmulSwigluQuantV2`）、`GMM2`（`GroupedMatmul`）<br>**8-bit 稠密 (2)**：`Shared_up`、`Shared_down`（`QuantBatchMatmulV3`） |
+| **类别 3** | 超连接双段低秩矩阵（片上串联双 GEMM + 常规/实测回归双分支 Vector） | **1** | `HC`（`TextGatedResidual`） |
+| **类别 4** | 稀疏注意力与闪电索引（分块 MAC + Vector 代理 + 串行下发 / 回归缩放 / `Q38-A3` 冻结） | **4** | `QSA`（`GenericBlockSparseAttention`）、`draft_QSA`、`Indexer`（`QuantLightningIndexerV2`）、`draft_Indexer` |
+| **类别 5** | 纯 Vector 辅助算子（无 Cube，可变工作量 `1.5×` + 固定启动截距 + 工作/HBM85 下限） | **15** | `aux_causal_conv`（`CausalConv1d`）、`aux_local_dispatch`（`MoeInitRoutingV3`）、`aux_qkv_prepare`（`split_qkv_rmsnorm_mrope_kernel

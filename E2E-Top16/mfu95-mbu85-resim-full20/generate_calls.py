@@ -11,7 +11,7 @@ SOURCE = ROOT.parent / "avg95-85-comm80" / "comm80"
 CASES = ["-".join(parts) for parts in product(
     ("Q4", "Q38"), ("A3", "A5"), ("P1", "P2", "P3", "D1", "D2"))]
 KEY = ("stage", "step", "b", "query", "history", "part_index")
-HEADER = "图内序|原始事件号|算子|输入 shape 与 dtype|输出 shape 与 dtype|计算 dtype|本地 M/K/N|调用次数|基准 µs/次|本次 µs/次|本次累计 µs|MFU %|MBU %|DDR µs|H2D µs|索引上送 µs|受限说明"
+HEADER = "图内序|算子|Profiling 算子名|计算 dtype|本地 M/K/N|调用次数|基准 µs/次|本次 µs/次|本次累计 µs|MFU %|MBU %|受限说明"
 MISSING = "—"
 
 
@@ -19,6 +19,17 @@ def read(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 
+
+
+def _build_global_prof():
+    m = {}
+    for p in sorted(SOURCE.glob("*/top16.csv")):
+        for r in read(p):
+            if r.get("node") and r.get("profiling_name"):
+                m.setdefault(r["node"], r["profiling_name"])
+    return m
+
+GLOBAL_PROF = _build_global_prof()
 
 def case_of(row):
     return "-".join(row[field] for field in ("model", "hw", "case"))
@@ -55,7 +66,7 @@ def number(value, places):
     return f"{float(value):.{places}f}" if value else MISSING
 
 
-def detail(row):
+def detail(row, prof_name):
     restriction = row["restriction"]
     if row["model_frozen"] == "True":
         restriction += "；模型冻结"
@@ -64,12 +75,12 @@ def detail(row):
         restriction += f"；Host {float(row['host_bytes_per_call']):g} 字节/次"
     mkn = [row[k] for k in ("local_m", "local_k", "local_n")]
     return table_row(
-        row["part_index"], MISSING, row["node"], MISSING, MISSING,
+        row["part_index"], row["node"], prof_name or MISSING,
         row["calc_dtype"] or MISSING, " / ".join(mkn) if all(mkn) else MISSING,
         row["calls"], *(number(row[k], 4) for k in
                         ("baseline_us", "corrected_us", "corrected_step_us")),
         *(number(row[k], 3) for k in ("corrected_mfu_pct", "corrected_mbu_pct")),
-        MISSING, MISSING, MISSING, restriction or MISSING)
+        restriction or MISSING)
 
 
 def totals(rows):
@@ -123,17 +134,22 @@ def render(case, dataset, profile):
                 previous = chunk
             lines += [f"### Stage {stage} · Step {step}", ""]
         lines += [f"算子记录 {len(rows)} 行，" + summary(totals(rows)), ""]
+        case_prof = {}
+        for tr in top:
+            if tr.get("node") and tr.get("profiling_name"):
+                case_prof.setdefault(tr["node"], tr["profiling_name"])
         modules = defaultdict(list)
         for row in sorted(rows, key=lambda r: int(r["part_index"])):
             node = row["node"].removeprefix("first_draft_").removeprefix("draft_")
             module = ("辅助算子" if node.startswith("aux_") else
                       "Attention" if node in {"GDN", "QSA", "Indexer"} else "矩阵计算")
-            modules[module].append(detail(row))
+            pname = case_prof.get(row["node"]) or case_prof.get(node) or GLOBAL_PROF.get(row["node"]) or GLOBAL_PROF.get(node) or MISSING
+            modules[module].append(detail(row, pname))
         for module in ("矩阵计算", "Attention", "辅助算子"):
             if modules[module]:
                 lines += [f"#### {module}", "", table_row(*HEADER.split("|")),
-                          table_row(*(["---:","---:","---","---","---","---","---"] +
-                                      ["---:"] * 9 + ["---"])), *modules[module], ""]
+                          table_row(*(["---:", "---", "---", "---", "---"] +
+                                      ["---:"] * 6 + ["---"])), *modules[module], ""]
     lines += ["## Top16 对照", "",
               "历史实测张量字段按历史榜单名次展示，仅供查阅。共享图节点计费以 Top16 CSV 为准。", "",
               table_row("名次", "Top16 名称", "图节点", "Stage/Step/B/Query/History/图内序",

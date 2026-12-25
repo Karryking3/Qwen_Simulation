@@ -600,23 +600,51 @@
 记单次调用的有效逻辑 Cube 浮点运算量为 $F_{\text{cube}}$（单位：$\text{FLOPs}$），对应数据类型的 Cube 峰值算力为 $P_{\text{Cube}}$（单位：$\text{TOPS} = 10^{12}\ \text{OP/s}$），设备侧有效 HBM 读写字节数为 $N_{\text{hbm}}$（单位：$\text{Bytes}$），HBM 物理带宽为 $B_{\text{HBM}}$（单位：$\text{TiB/s} = 2^{40}\ \text{B/s}$）：
 
 - **100% 物理极限耗时（单位：$\mu\text{s}$）**：
-  $$t_{\text{cube,phys}} = \begin{cases} \dfrac{F_{\text{cube}}}{P_{\text{Cube}} \times 10^6}, & \text{含 Cube 计算算子} \\[6pt] 0, & \text{无 Cube 计算算子} \end{cases}, \qquad t_{\text{hbm,phys}} = \frac{N_{\text{hbm}} \times 10^6}{B_{\text{HBM}} \times 2^{40}}$$
-  $$t_{\text{phys\_floor}} = \max\!\left(t_{\text{cube,phys}},\ t_{\text{hbm,phys}}\right)$$
+  
+$$
+t_{\text{cube,phys}} = \begin{cases} \dfrac{F_{\text{cube}}}{P_{\text{Cube}} \times 10^6}, & \text{含 Cube 计算算子} \\[6pt] 0, & \text{无 Cube 计算算子} \end{cases}, \qquad t_{\text{hbm,phys}} = \frac{N_{\text{hbm}} \times 10^6}{B_{\text{HBM}} \times 2^{40}}
+$$
+
+  
+$$
+t_{\text{phys\_floor}} = \max\!\left(t_{\text{cube,phys}},\ t_{\text{hbm,phys}}\right)
+$$
+
 
 - **本轮 95/85（`E4`）单核 Roofline 基础下限（$\eta_{\text{cube}} = 0.95,\ \eta_{\text{hbm}} = 0.85$）**：
-  $$t_{\text{cube,95}} = \frac{t_{\text{cube,phys}}}{0.95}, \qquad t_{\text{hbm,85}} = \frac{t_{\text{hbm,phys}}}{0.85}$$
+  
+$$
+t_{\text{cube,95}} = \frac{t_{\text{cube,phys}}}{0.95}, \qquad t_{\text{hbm,85}} = \frac{t_{\text{hbm,phys}}}{0.85}
+$$
+
 
 - **优化前（基准 $t_{\text{old}}$）与优化后（本次生效耗时 $t_{\text{corr}}$）的 MFU / MBU**：
-  $$\text{MFU}_{\text{前}} = \frac{t_{\text{cube,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MFU}_{\text{后}} = \frac{t_{\text{cube,phys}}}{t_{\text{corr}}} \times 100\% \quad (\text{无 Cube 算子记为 }\text{“—”})$$
-  $$\text{MBU}_{\text{前}} = \frac{t_{\text{hbm,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MBU}_{\text{后}} = \frac{t_{\text{hbm,phys}}}{t_{\text{corr}}} \times 100\%$$
+  
+$$
+\text{MFU}_{\text{前}} = \frac{t_{\text{cube,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MFU}_{\text{后}} = \frac{t_{\text{cube,phys}}}{t_{\text{corr}}} \times 100\% \quad (\text{无 Cube 算子记为 }\text{“—”})
+$$
+
+  
+$$
+\text{MBU}_{\text{前}} = \frac{t_{\text{hbm,phys}}}{t_{\text{old}}} \times 100\%, \qquad \text{MBU}_{\text{后}} = \frac{t_{\text{hbm,phys}}}{t_{\text{corr}}} \times 100\%
+$$
+
 
 #### 3. 全局最终耗时收敛护栏（物理保底 + 不劣化原则）
 设各类算子按自身工程约束求得的耗时下限提案为 $t_{\text{prop}}$：
 - **非冻结算子**（`model_frozen = False`）：
-  $$t_{\text{corr}} = \max\!\Big(t_{\text{phys\_floor}},\ \min\!\big(t_{\text{old}},\ t_{\text{prop}}\big)\Big)$$
+  
+$$
+t_{\text{corr}} = \max\!\Big(t_{\text{phys\_floor}},\ \min\!\big(t_{\text{old}},\ t_{\text{prop}}\big)\Big)
+$$
+
   > **基线保持说明**：在小 Batch / 窄形状下，若模型保守工程下限 $t_{\text{prop}} > t_{\text{old}}$（历史基线已优于通用分块/尾项下限且未违背物理极限 $t_{\text{phys\_floor}}$），则保留原基线 $t_{\text{corr}} = t_{\text{old}}$ 不反向劣化（如 `Q38-A3-D2` 的 `Router`、`Q4-A5-D1/D2` 的 `GMM1` 及部分 Decode 下的 `Shared_up/down`，明细表“受限说明”中亦简记为保持原耗时/冻结）。
 - **冻结算子**（`model_frozen = True`）：
-  $$t_{\text{corr}} = \max\!\big(t_{\text{old}},\ t_{\text{phys\_floor}}\big) = t_{\text{old}}$$
+  
+$$
+t_{\text{corr}} = \max\!\big(t_{\text{old}},\ t_{\text{phys\_floor}}\big) = t_{\text{old}}
+$$
+
 
 ---
 

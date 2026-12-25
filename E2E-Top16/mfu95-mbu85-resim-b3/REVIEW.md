@@ -539,7 +539,7 @@
 - 融合下发累计节省 33.65 µs/层。缺少 Host/Device 时间线，主结果沿用原启动项。S2 仅有单层算术敏感性。
 
 $$
-t_{\text{kernel}} = \max(t_{\text{Cube95}},t_{\text{Vector}},t_{\text{HBM85}}) + t_{\text{serial\_launch}}
+t_{\text{kernel}} = \max(t_{\text{Cube95}},t_{\text{Vector}},t_{\text{HBM85}}) + t_{\text{serial-launch}}
 $$
 
 $$
@@ -580,7 +580,7 @@ $$
 
   
 $$
-t_{\text{phys\_floor}} = \max\!\left(t_{\text{cube,phys}},\ t_{\text{hbm,phys}}\right)
+t_{\text{phys-floor}} = \max\!\left(t_{\text{cube,phys}},\ t_{\text{hbm,phys}}\right)
 $$
 
 
@@ -608,14 +608,14 @@ $$
 - **非冻结算子**（`model_frozen = False`）：
   
 $$
-t_{\text{corr}} = \max\!\Big(t_{\text{phys\_floor}},\ \min\!\big(t_{\text{old}},\ t_{\text{prop}}\big)\Big)
+t_{\text{corr}} = \max\!\Big(t_{\text{phys-floor}},\ \min\!\big(t_{\text{old}},\ t_{\text{prop}}\big)\Big)
 $$
 
-  > **基线保持说明**：在小 Batch / 窄形状下，若模型保守工程下限 $t_{\text{prop}} > t_{\text{old}}$（历史基线已优于通用分块/尾项下限且未违背物理极限 $t_{\text{phys\_floor}}$），则保留原基线 $t_{\text{corr}} = t_{\text{old}}$ 不反向劣化（如 `Q38-A3-D2` 的 `Router`、`Q4-A5-D1/D2` 的 `GMM1` 及部分 Decode 下的 `Shared_up/down`，明细表“受限说明”中亦简记为保持原耗时/冻结）。
+  > **基线保持说明**：在小 Batch / 窄形状下，若模型保守工程下限 $t_{\text{prop}} > t_{\text{old}}$（历史基线已优于通用分块/尾项下限且未违背物理极限 $t_{\text{phys-floor}}$），则保留原基线 $t_{\text{corr}} = t_{\text{old}}$ 不反向劣化（如 `Q38-A3-D2` 的 `Router`、`Q4-A5-D1/D2` 的 `GMM1` 及部分 Decode 下的 `Shared_up/down`，明细表“受限说明”中亦简记为保持原耗时/冻结）。
 - **冻结算子**（`model_frozen = True`）：
   
 $$
-t_{\text{corr}} = \max\!\big(t_{\text{old}},\ t_{\text{phys\_floor}}\big) = t_{\text{old}}
+t_{\text{corr}} = \max\!\big(t_{\text{old}},\ t_{\text{phys-floor}}\big) = t_{\text{old}}
 $$
 
 

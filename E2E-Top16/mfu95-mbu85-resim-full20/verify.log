@@ -1,0 +1,4 @@
+replay_error 0 limit 0.0001
+closure 0 limit 0.001
+physical_violation 0 limit 0
+场景档位 28，服务 1232 行，失败 0 项

@@ -1,0 +1,8 @@
+component,us_per_layer,source,status
+ChunkGatedDeltaRuleFwdPrepare,792.67,dispatch_summary,frozen
+ChunkFwdH,668.81,dispatch_summary,frozen
+ChunkFwdO,505.89,dispatch_summary,frozen
+Transpose x4,460.10,dispatch_summary,frozen
+Cast,7.99,dispatch_summary,frozen
+gather SSM,10.96,dispatch_summary,frozen
+scatter SSM,10.63,dispatch_summary,frozen

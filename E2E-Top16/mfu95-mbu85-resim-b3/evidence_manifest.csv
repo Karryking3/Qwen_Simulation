@@ -1,0 +1,6 @@
+source,scope,qualification
+../mfu95-mbu85-resim-full20/SHA256SUMS,Batch 2 replay,frozen baseline
+Dispatch Mission Context section 2,Profiling names,mapping hypotheses
+Dispatch Mission Context section 3,GDN Attention ACL,provided summaries
+../../A3-Qwen4-Calibration/results/auxiliary.csv,A3 auxiliary,case-level source candidate
+../../Calibrated-Limits/q38_ranks/q38_a3_main_partial_rank.csv,Q38 partial ranks,not a synchronized full-rank window

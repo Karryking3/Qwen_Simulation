@@ -32,7 +32,7 @@
   },
   "python": "3.12.13 (main, Dec  3 2026, 12:12:50) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
   "platform": "Linux-6.6.0-145.3.38.169.oe2403sp3.aarch64-aarch64-with-glibc2.38",
-  "cwd": "/home/c00913619/Simulation/res_output/a5-qwen4-c8c4-1229-b02",
+  "cwd": "/home/c00913619/Simulation/res_output/a5-qwen4-c8c4-1229-b03",
   "mode": "Braw ModelRunner representative shape, trace replay for Bcal and targets",
   "threads": "1"
 }

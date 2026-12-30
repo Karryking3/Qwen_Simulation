@@ -1,0 +1,38 @@
+{
+  "params": {
+    "H": 4398046511104,
+    "link": 448000000000,
+    "alpha_us": 4.5,
+    "link_eff": 0.8,
+    "host": 112000000000,
+    "host_eff": 0.8,
+    "compute_eff": 0.95,
+    "memory_eff": 0.85,
+    "vector": 1.5,
+    "engine_eff": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "source": "device.py raw peaks only + Carbon IEEE FP32, PD 448 tier assumed",
+    "link_bounds_GBs": [
+      392,
+      840
+    ],
+    "tile_estimate": 16,
+    "graph": "FULL_DECODE_ONLY"
+  },
+  "engine": "/home/c00913619/Simulation/MindStudio-Modeling_calib_1217",
+  "head": "62d05ccf98f80485fe7c61de0719ec4d3b7a22bd",
+  "status": " M .agents/skills/optix-assistant/scripts/check_dimensions.py\n M .agents/skills/optix-assistant/scripts/metrics_gate.py\n M .agents/skills/optix-assistant/scripts/optix_assistant_common.py\n M .agents/skills/optix-assistant/workflows/data-analysis.md\n M cli/registry/modules/text_generate.py\n M cli/registry/validators.py\n M docs/en/user_guide/msmodeling_tensor_cast_user_guide.md\n M docs/zh/user_guide/msmodeling_tensor_cast_user_guide.md\n M optix/optimizer/agentic/pd_state.py\n M scripts/helpers/build/run_test.py\n M scripts/helpers/common/pytest_runner.py\n M serving_cast/model_runner.py\n M tensor_cast/core/config_resolver.py\n M tensor_cast/layers/moe_layer.py\n M tensor_cast/performance_model/a5_qwen_calibration.py\n M tensor_cast/performance_model/calibration/profile.py\n M tensor_cast/performance_model/calibration/rules.py\n M tensor_cast/performance_model/calibration/sqlite_profile.py\n M tensor_cast/transformers/transformations.py\n M tests/benchmark/ops/perf_database/test_calibrated_analytic.py\n M tests/benchmark/ops/perf_database/test_sqlite_calibration_profile.py\n M tests/regression/cli/test_cli_validators.py\n M tests/regression/cli/test_generate_comm_microbench.py\n M tests/regression/model_diagnostics/e2e/test_qwen3_moe_parallel_extensions_e2e.py\n M tests/regression/optix/test_pd_agent/test_pd_state.py\n M tests/regression/optix/test_pd_agent/test_skill_guards.py\n M tests/regression/scripts/helpers/build/test_run_test.py\n M tests/regression/scripts/helpers/common/test_pytest_runner.py\n M tests/regression/serving_cast/test_tensor_cast_model_runner.py\n M tests/regression/tensor_cast/test_a5_qwen_calibration.py\n M tests/regression/tensor_cast/test_config_resolver.py\n M tests/regression/web_ui/test_l1_declarative_validation.py\n M tests/regression/web_ui/test_ui_props.py\n M tools/perf_data_collection/comm_bench/generate_comm_microbench.py\n M web_ui/backend/services/ui_props/text_generate.py\n?? tensor_cast/performance_model/a3_qwen_calibration.py\n?? tests/regression/tensor_cast/test_a3_qwen_calibration.py\n",
+  "device": "5e7b36f9fc4d0de58e55592393bbb3d2dc85471602f33f27ccdf27c25669f7ab",
+  "untracked": {
+    "tensor_cast/performance_model/a3_qwen_calibration.py": "6b161e88f2fb1ddba12d5648abd40a355cc495199ca5b018b3a1b82f39e5c5a2"
+  },
+  "python": "3.12.13 (main, Dec  3 2026, 12:12:50) [GCC 12.3.1 (openEuler 12.3.1-110.oe2403sp4)]",
+  "platform": "Linux-6.6.0-145.3.38.169.oe2403sp3.aarch64-aarch64-with-glibc2.38",
+  "cwd": "/home/c00913619/Simulation/res_output/a5-qwen4-c8c4-1229-b02",
+  "mode": "Braw ModelRunner representative shape, trace replay for Bcal and targets",
+  "threads": "1"
+}

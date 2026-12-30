@@ -1,0 +1,28 @@
+{
+  "cases": [
+    "c4/128k-1-pure-p",
+    "c4/128k-1-single-prefix-pure-p",
+    "c4/128k-1k-pure-d",
+    "c4/16k-1-pure-p",
+    "c4/16k-1k-pure-d",
+    "c8/128k-1-pure-p",
+    "c8/128k-1-single-prefix-pure-p",
+    "c8/128k-1k-pure-d",
+    "c8/16k-1-pure-p",
+    "c8/16k-1k-pure-d"
+  ],
+  "seed": [
+    17,
+    29,
+    37
+  ],
+  "baseline": "28355d4c62c644c76aae0f89add844abaa3808270ac2d609e7708baceb161171",
+  "profiles": "/mnt/share/cc-r369-248-to-2137-20261229/profiling",
+  "arrivals": "relative .37 SQLite time_points, no payload",
+  "source": {
+    "verify.py": "3ba69b4ce7bfed12616677eec60a44633b2d2eaf50d2d76da5fb06e0d4022674",
+    "arrivals.json": "c4a1417d4f6bc3ced622e4f6cf5c2322adb7e23bde643fd74e8178aeab31b338",
+    "render.py": "f328fb21d91cbd6f27ea332e055446a59adf17f574e4103efe6bf90257778d34",
+    "run.py": "0ed009b9f673e6b7c1ca8524cc05879a021bef265ee39688157750cee14d769b"
+  }
+}

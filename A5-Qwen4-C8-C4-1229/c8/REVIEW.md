@@ -1,392 +1,406 @@
-# A5 Qwen4 · C8 · 每物理角色卡
-
-P 统计逻辑输入，D 统计 Stable 有效输出。时延分别为 TTFT、TPOT，单位 ms。结果为条件估算，验收见 [verify.json](../verify.json)。
-
-## 基线与推演
-
-| case | B0 | Braw | Bcal | V1.5 | F0-limit | F3 |
-|---|---|---|---|---|---|---|
-| [128k-1-pure-p](calls/128k-1-pure-p.md) | 30803.1505 | 15590.2766 | 31726.4410 | 31758.6639 | 31821.1613 | 42621.9277 |
-| [128k-1-single-prefix-pure-p](calls/128k-1-single-prefix-pure-p.md) | 252946.0398 | 164736.2929 | 269112.7585 | 271756.6912 | 272034.4254 | 365077.3446 |
-| [128k-1k-pure-d](calls/128k-1k-pure-d.md) | 3818.7773 | 372.7169 | 3544.5746 | 3666.4699 | 4748.5738 | 5778.2523 |
-| [16k-1-pure-p](calls/16k-1-pure-p.md) | 37622.2591 | 15644.8796 | 37684.3237 | 37692.5519 | 37699.5977 | 46219.6816 |
-| [16k-1k-pure-d](calls/16k-1k-pure-d.md) | 8607.1201 | 1590.7793 | 9626.4977 | 10558.2346 | 13760.1316 | 13760.1316 |
-
-## 适用范围
-
-H=4398046511104 B/s。裸峰值计价，IEEE FP32 27 TOPS。MFU 95%，MBU 85%，Vector 1.5×。PD 取 448 GB/s、4.5 µs，Host 112 GB/s，带宽项各乘 0.80。
-Braw 来自 [ModelRunner 代表形状](../analytic.csv)，Attention 枚举为 FP8，KV 字节按版本覆盖。Bpeak 是 trace 裸峰估算，单独列账。F0-cal 等于 Bcal。留出按时间切分，稀疏桶为代理。
-服务模型使用匿名到达时间。P 按平均未命中量回放，D 以全程采信率模拟两次草稿，首 token 来自 P。KV 以日志容量和 128 token 对齐粗筛。图补齐复用采样档，未采档按邻近图保守计时。未独立验证逐池显存、PD 暴露、逐请求历史和 Stable 内采信。
-单次均值乘调用次数得到累计耗时，先加总异形，再按完整步频率加权。子表各步独立排名，跨流重叠和未覆盖间隔分别计入 O、G。所有档均保留榜外。
-
-[误差](../errors.csv) · [留出](../holdout.csv) · [候选](../search.csv.gz) · [服务](../service.csv) · [问题映射](../issue17.csv)
-
-## [128k-1-pure-p](calls/128k-1-pure-p.md) · P 单次 forward · 调度 chunk 含 MTP
-
-按种子统计的淘汰记录 {'SLO': 33, 'unstable arrival': 42}。Bcal 相对实测的有符号误差 latency -55.8730%，tps 2.9974%。
-
-
-#### Top16 逐算子 MFU / MBU 与 Vector 1.5× 变化总览（一次 forward 总耗时，采样 9 步均值）
-
-- **Vector 算子汇总变化**：占 `Bcal` 总核耗时 **46.47%**；单步总耗时 `113255.90 µs` (`Bcal`) → `92297.45 µs` (`V1.5`, **1.23×**) → `92297.45 µs` (`F0-limit`, **1.23×**)。
-
-| 名次 | 模块路径 | 具体算子名 (Kernel/Type) | 类型 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 | 加速比 | MFU% (Bcal→F0) | MBU% (Bcal→F0) | 主导限制项与瓶颈说明 |
-|---:|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | `prefill/QSA` | `GenericBlockSparseAttention` | Cube/CV | 10.0 | 44223.46 | 44223.46 | 19830.23 | 2.23× | 20.36% → 45.41% | 33.25% → 74.16% | `vector` |
-| 2 | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30958.38 | 22466.35 | 22466.35 | 1.38× | - | 10.49% → 14.45% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 3 | `prefill/Routed.GMM1` | `GroupedMatmul` | Cube/CV | 40.0 | 16234.16 | 16234.16 | 13380.12 | 1.21× | 78.30% → 95.00% | 31.25% → 37.92% | `cube` |
-| 4 | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube/CV | 10.0 | 15904.91 | 15904.91 | 10002.68 | 1.59× | 5.62% → 8.94% | 35.92% → 57.12% | `vector` |
-| 5 | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube/CV | 30.0 | 14618.88 | 14618.88 | 14618.88 | 1.00× | 97.82% → 97.82% | 11.41% → 11.41% | `already above compute target` |
-| 6 | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13678.95 | 10111.79 | 10111.79 | 1.35× | - | 10.33% → 13.97% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 7 | `prefill/GDN.projection` | `MatMulV3` | Cube/CV | 60.0 | 10555.34 | 10555.34 | 10032.33 | 1.05× | 91.84% → 96.62% | 9.84% → 10.36% | `HBM` |
-| 8 | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9779.18 | 8868.75 | 8868.75 | 1.10× | - | 56.18% → 61.95% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 9 | `prefill/Routed.GMM2` | `GroupedMatmul` | Cube/CV | 40.0 | 8728.97 | 8728.97 | 6690.06 | 1.30× | 72.81% → 95.00% | 46.43% → 60.58% | `cube` |
-| 10 | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7694.61 | 7215.60 | 7215.60 | 1.07× | - | 36.25% → 38.66% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 11 | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7006.80 | 5898.84 | 5898.84 | 1.19× | - | 26.15% → 31.06% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 12 | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5593.37 | 4658.71 | 4658.71 | 1.20× | - | 49.17% → 59.03% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 13 | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube/CV | 20.0 | 5539.71 | 5539.71 | 5539.71 | 1.00× | 97.70% → 97.70% | 11.34% → 11.34% | `already above compute target` |
-| 14 | `draft1/QSA` | `GenericBlockSparseAttention` | Cube/CV | 1.0 | 4396.94 | 4396.94 | 1915.38 | 2.30× | 20.48% → 47.01% | 33.45% → 76.78% | `vector` |
-| 15 | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4122.20 | 3366.74 | 3366.74 | 1.22× | - | 33.49% → 41.00% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 16 | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3862.26 | 2806.93 | 2806.93 | 1.38× | - | 5.94% → 8.17% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-
-### Bcal · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 4422.3455 | 44223.4552 | 1 |
-| 2 | prefill/HC/TextGatedResidual | 81.0000 | 382.2022 | 30958.3777 | 2 |
-| 3 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 405.8540 | 16234.1592 | 4 |
-| 4 | prefill/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 1590.4909 | 15904.9093 | 3 |
-| 5 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 487.2961 | 14618.8822 | 5 |
-| 6 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 455.9651 | 13678.9525 | 6 |
-| 7 | prefill/GDN.projection/MatMulV3 | 60.0000 | 175.9224 | 10555.3432 | 7 |
-| 8 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 122.2397 | 9779.1772 | 8 |
-| 9 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 218.2242 | 8728.9695 | 9 |
-| 10 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 192.3653 | 7694.6108 | 10 |
-| 11 | prefill/GDN/CausalConv1d | 30.0000 | 233.5601 | 7006.8037 | 11 |
-| 12 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 139.8342 | 5593.3662 | 12 |
-| 13 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 276.9854 | 5539.7088 | 13 |
-| 14 | draft1/QSA/GenericBlockSparseAttention | 1.0000 | 4396.9387 | 4396.9387 | 14 |
-| 15 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 137.4066 | 4122.1988 | 15 |
-| 16 | prefill/Aux/UnionSparseGen | 10.0000 | 386.2259 | 3862.2593 | 16 |
-
-T_stage = Top16 + Tail − O + G = 202898.1122 + 40830.4872 − 773.9805 + 9497.0380 = **252451.6568 µs**。W=243728.5993，U=242954.6188。
-
-### F0-limit · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/HC/TextGatedResidual | 81.0000 | 277.3624 | 22466.3524 | 2 |
-| 2 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 1983.0225 | 19830.2255 | 1 |
-| 3 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 487.2961 | 14618.8822 | 5 |
-| 4 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 334.5031 | 13380.1232 | 3 |
-| 5 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 337.0595 | 10111.7857 | 6 |
-| 6 | prefill/GDN.projection/MatMulV3 | 60.0000 | 167.2056 | 10032.3349 | 7 |
-| 7 | prefill/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 1000.2677 | 10002.6765 | 4 |
-| 8 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 110.8593 | 8868.7452 | 8 |
-| 9 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 180.3900 | 7215.5992 | 10 |
-| 10 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 167.2515 | 6690.0616 | 9 |
-| 11 | prefill/GDN/CausalConv1d | 30.0000 | 196.6279 | 5898.8383 | 11 |
-| 12 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 276.9854 | 5539.7088 | 13 |
-| 13 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 116.4677 | 4658.7082 | 12 |
-| 14 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 112.2247 | 3366.7403 | 15 |
-| 15 | prefill/GDN/fused_gdn_projection_prepare_kernel | 30.0000 | 111.5559 | 3346.6779 | 17 |
-| 16 | prefill/Aux/UnionSparseGen | 10.0000 | 280.6932 | 2806.9323 | 16 |
-
-T_stage = Top16 + Tail − O + G = 148834.3922 + 34167.4039 − 268.4058 + 9497.0380 = **192230.4283 µs**。W=183001.7961，U=182733.3903。
-
-## [128k-1-single-prefix-pure-p](calls/128k-1-single-prefix-pure-p.md) · P 单次 forward · 调度 chunk 含 MTP
-
-按种子统计的淘汰记录 {'unstable arrival': 54, 'SLO': 21}。Bcal 相对实测的有符号误差 latency -78.4309%，tps 6.3914%。
-
-
-#### Top16 逐算子 MFU / MBU 与 Vector 1.5× 变化总览（一次 forward 总耗时，采样 7 步均值）
-
-- **Vector 算子汇总变化**：占 `Bcal` 总核耗时 **36.87%**；单步总耗时 `111465.82 µs` (`Bcal`) → `91081.49 µs` (`V1.5`, **1.22×**) → `91081.49 µs` (`F0-limit`, **1.22×**)。
-
-| 名次 | 模块路径 | 具体算子名 (Kernel/Type) | 类型 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 | 加速比 | MFU% (Bcal→F0) | MBU% (Bcal→F0) | 主导限制项与瓶颈说明 |
-|---:|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | `prefill/QSA` | `GenericBlockSparseAttention` | Cube/CV | 10.0 | 76787.60 | 76787.60 | 39046.83 | 1.97× | 14.85% → 29.21% | 24.27% → 47.74% | `vector` |
-| 2 | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube/CV | 10.0 | 39313.24 | 39313.24 | 22664.85 | 1.73× | 7.26% → 12.59% | 46.11% → 79.99% | `vector` |
-| 3 | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30345.88 | 22083.07 | 22083.07 | 1.37× | - | 10.43% → 14.33% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 4 | `prefill/Routed.GMM1` | `GroupedMatmul` | Cube/CV | 40.0 | 15823.94 | 15823.94 | 13021.73 | 1.22× | 78.18% → 95.00% | 31.64% → 38.45% | `cube` |
-| 5 | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube/CV | 30.0 | 14206.65 | 14206.65 | 14206.65 | 1.00× | 97.96% → 97.96% | 11.46% → 11.46% | `already above compute target` |
-| 6 | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13385.85 | 9904.00 | 9904.00 | 1.35× | - | 10.38% → 14.03% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 7 | `prefill/GDN.projection` | `MatMulV3` | Cube/CV | 60.0 | 10331.29 | 10331.29 | 9816.49 | 1.05× | 91.31% → 96.10% | 9.82% → 10.33% | `HBM` |
-| 8 | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9505.10 | 8623.03 | 8623.03 | 1.10× | - | 56.26% → 62.01% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 9 | `prefill/Routed.GMM2` | `GroupedMatmul` | Cube/CV | 40.0 | 8542.80 | 8542.80 | 6510.86 | 1.31× | 72.40% → 95.00% | 46.58% → 61.12% | `cube` |
-| 10 | `draft1/QSA` | `GenericBlockSparseAttention` | Cube/CV | 1.0 | 7716.09 | 7716.09 | 3755.71 | 2.05× | 14.78% → 30.36% | 24.16% → 49.63% | `vector` |
-| 11 | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7471.45 | 7009.65 | 7009.65 | 1.07× | - | 36.34% → 38.73% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 12 | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 6844.11 | 5767.35 | 5767.35 | 1.19× | - | 26.06% → 30.93% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 13 | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5465.30 | 4555.24 | 4555.24 | 1.20× | - | 48.97% → 58.76% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 14 | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube/CV | 20.0 | 5434.34 | 5434.34 | 5434.34 | 1.00× | 96.92% → 96.92% | 11.29% → 11.29% | `already above compute target` |
-| 15 | `draft1/QSA.Indexer` | `LightningIndexerV2` | Cube/CV | 1.0 | 4436.06 | 4436.06 | 4132.30 | 1.07× | 12.88% → 13.82% | 79.18% → 85.00% | `HBM` |
-| 16 | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4040.65 | 3306.45 | 3306.45 | 1.22× | - | 33.25% → 40.63% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-
-### Bcal · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 7678.7598 | 76787.5982 | 1 |
-| 2 | prefill/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 3931.3239 | 39313.2386 | 2 |
-| 3 | prefill/HC/TextGatedResidual | 81.0000 | 374.6405 | 30345.8794 | 3 |
-| 4 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 395.5984 | 15823.9355 | 4 |
-| 5 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 473.5549 | 14206.6459 | 5 |
-| 6 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 446.1950 | 13385.8511 | 6 |
-| 7 | prefill/GDN.projection/MatMulV3 | 60.0000 | 172.1882 | 10331.2903 | 7 |
-| 8 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 118.8138 | 9505.1032 | 8 |
-| 9 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 213.5701 | 8542.8044 | 9 |
-| 10 | draft1/QSA/GenericBlockSparseAttention | 1.0000 | 7716.0946 | 7716.0946 | 10 |
-| 11 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 186.7862 | 7471.4464 | 11 |
-| 12 | prefill/GDN/CausalConv1d | 30.0000 | 228.1370 | 6844.1104 | 12 |
-| 13 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 136.6326 | 5465.3047 | 13 |
-| 14 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 271.7168 | 5434.3358 | 14 |
-| 15 | draft1/QSA.Indexer/LightningIndexerV2 | 1.0000 | 4436.0567 | 4436.0567 | 15 |
-| 16 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 134.6882 | 4040.6450 | 16 |
-
-T_stage = Top16 + Tail − O + G = 259650.3401 + 42636.2989 − 758.2641 + 15983.3934 = **317511.7684 µs**。W=302286.6391，U=301528.3750。
-
-### F0-limit · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 3904.6829 | 39046.8289 | 1 |
-| 2 | prefill/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 2266.4853 | 22664.8526 | 2 |
-| 3 | prefill/HC/TextGatedResidual | 81.0000 | 272.6305 | 22083.0741 | 3 |
-| 4 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 473.5549 | 14206.6459 | 5 |
-| 5 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 325.5432 | 13021.7271 | 4 |
-| 6 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 330.1333 | 9903.9997 | 6 |
-| 7 | prefill/GDN.projection/MatMulV3 | 60.0000 | 163.6082 | 9816.4944 | 7 |
-| 8 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 107.7879 | 8623.0300 | 8 |
-| 9 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 175.2412 | 7009.6479 | 11 |
-| 10 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 162.7716 | 6510.8635 | 9 |
-| 11 | prefill/GDN/CausalConv1d | 30.0000 | 192.2450 | 5767.3513 | 12 |
-| 12 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 271.7168 | 5434.3358 | 14 |
-| 13 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 113.8810 | 4555.2383 | 13 |
-| 14 | draft1/QSA.Indexer/LightningIndexerV2 | 1.0000 | 4132.3005 | 4132.3005 | 15 |
-| 15 | draft1/QSA/GenericBlockSparseAttention | 1.0000 | 3755.7144 | 3755.7144 | 10 |
-| 16 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 110.2150 | 3306.4502 | 16 |
-
-T_stage = Top16 + Tail − O + G = 179838.5549 + 36964.9162 − 261.2157 + 15983.3934 = **232525.6488 µs**。W=216803.4710，U=216542.2553。
-
-## [128k-1k-pure-d](calls/128k-1k-pure-d.md) · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-按种子统计的淘汰记录 {}。Bcal 相对实测的有符号误差 latency 22.4925%，tps -7.1804%。
-
-
-#### Top16 逐算子 MFU / MBU 与 Vector 1.5× 变化总览（一次 forward 总耗时，采样 67 步均值）
-
-- **Vector 算子汇总变化**：占 `Bcal` 总核耗时 **40.07%**；单步总耗时 `11006.97 µs` (`Bcal`) → `9880.80 µs` (`V1.5`, **1.11×**) → `9880.80 µs` (`F0-limit`, **1.11×**)。
-
-| 名次 | 模块路径 | 具体算子名 (Kernel/Type) | 类型 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 | 加速比 | MFU% (Bcal→F0) | MBU% (Bcal→F0) | 主导限制项与瓶颈说明 |
-|---:|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | `verify/QSA` | `GenericBlockSparseAttention` | Cube/CV | 10.0 | 3274.68 | 3274.68 | 601.02 | 5.45× | 1.22% → 6.65% | 15.60% → 85.00% | `HBM` |
-| 2 | `verify/Routed.GMM1` | `GroupedMatmul` | Cube/CV | 40.0 | 3059.43 | 3059.43 | 3088.47 | 0.99× | 25.97% → 25.72% | 85.81% → 85.00% | `HBM` |
-| 3 | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 2286.62 | 1597.70 | 1597.70 | 1.43× | - | 20.86% → 29.85% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 4 | `verify/Routed.GMM2` | `GroupedMatmul` | Cube/CV | 40.0 | 2007.70 | 2007.70 | 1566.68 | 1.28× | 19.78% → 25.35% | 66.33% → 85.00% | `HBM` |
-| 5 | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube/CV | 10.0 | 1683.55 | 1683.55 | 1197.92 | 1.41× | 2.38% → 3.35% | 60.48% → 85.00% | `HBM` |
-| 6 | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 864.36 | 664.39 | 664.39 | 1.30× | - | 55.18% → 71.79% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 7 | `verify/HC` | `MatMulV3.272` | Cube/CV | 80.0 | 841.01 | 841.01 | 132.69 | 6.34× | 10.66% → 67.58% | 13.41% → 85.00% | `HBM` |
-| 8 | `verify/HC` | `_hc_combine_final_norm_segmented_kernel` | Vector | 79.0 | 777.77 | 777.77 | 777.77 | 1.00× | - | - | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 9 | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 771.13 | 761.73 | 761.73 | 1.01× | - | 4.55% → 4.61% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 10 | `verify/GDN.projection` | `MatMulV3` | Cube/CV | 60.0 | 644.66 | 644.66 | 150.39 | 4.29× | 19.94% → 85.49% | 19.83% → 85.00% | `HBM` |
-| 11 | `verify/HC` | `_hc_gate_mix_kernel` | Vector | 81.0 | 536.34 | 536.34 | 536.34 | 1.00× | - | - | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 12 | `verify/HC` | `MatMulV3.8192` | Cube/CV | 81.0 | 476.90 | 476.90 | 128.60 | 3.71× | 17.92% → 66.45% | 22.92% → 85.00% | `HBM` |
-| 13 | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 453.70 | 401.14 | 401.14 | 1.13× | - | 11.60% → 13.12% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 14 | `verify/GDN.projection` | `QuantBatchMatmulV3` | Cube/CV | 30.0 | 409.21 | 409.21 | 230.33 | 1.78× | 46.35% → 82.35% | 47.84% → 85.00% | `HBM` |
-| 15 | `verify/HC` | `_hc_down_silu_inject_kernel` | Vector | 80.0 | 382.99 | 382.99 | 382.99 | 1.00× | - | - | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 16 | `verify/Logits` | `MatMulV3` | Cube/CV | 1.0 | 352.16 | 352.16 | 285.48 | 1.23× | 72.64% → 89.61% | 68.90% → 85.00% | `HBM` |
-
-### Bcal · Top16 · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | verify/QSA/GenericBlockSparseAttention | 10.0000 | 327.4681 | 3274.6807 | 1 |
-| 2 | verify/Routed.GMM1/GroupedMatmul | 40.0000 | 76.4859 | 3059.4343 | 2 |
-| 3 | verify/GDN/gdn_recoverssm_verify_chunked_kernel | 30.0000 | 76.2206 | 2286.6188 | 3 |
-| 4 | verify/Routed.GMM2/GroupedMatmul | 40.0000 | 50.1925 | 2007.7005 | 4 |
-| 5 | verify/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 168.3553 | 1683.5534 | 5 |
-| 6 | commit/GDN.state/gdn_recoverssm_state_commit_kernel | 3.0000 | 288.1189 | 864.3566 | 6 |
-| 7 | verify/HC/MatMulV3.272 | 80.0000 | 10.5126 | 841.0114 | 7 |
-| 8 | verify/HC/_hc_combine_final_norm_segmented_kernel | 79.0000 | 9.8451 | 777.7656 | 8 |
-| 9 | verify/Router/MoeInitRoutingV3 | 40.0000 | 19.2783 | 771.1322 | 9 |
-| 10 | verify/GDN.projection/MatMulV3 | 60.0000 | 10.7444 | 644.6648 | 10 |
-| 11 | verify/HC/_hc_gate_mix_kernel | 81.0000 | 6.6215 | 536.3385 | 11 |
-| 12 | verify/HC/MatMulV3.8192 | 81.0000 | 5.8877 | 476.9035 | 12 |
-| 13 | verify/GDN/CausalConv1d | 30.0000 | 15.1234 | 453.7034 | 13 |
-| 14 | verify/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 13.6402 | 409.2050 | 14 |
-| 15 | verify/HC/_hc_down_silu_inject_kernel | 80.0000 | 4.7873 | 382.9859 | 15 |
-| 16 | verify/Logits/MatMulV3 | 1.0000 | 352.1629 | 352.1629 | 16 |
-
-T_stage = Top16 + Tail − O + G = 18822.2173 + 8643.8873 − 386.4977 + 3475.9723 = **30555.5793 µs**。W=27466.1047，U=27079.6070。
-
-### F0-limit · Top16 · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | verify/Routed.GMM1/GroupedMatmul | 40.0000 | 77.2117 | 3088.4680 | 2 |
-| 2 | verify/GDN/gdn_recoverssm_verify_chunked_kernel | 30.0000 | 53.2568 | 1597.7037 | 3 |
-| 3 | verify/Routed.GMM2/GroupedMatmul | 40.0000 | 39.1670 | 1566.6813 | 4 |
-| 4 | verify/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 119.7919 | 1197.9186 | 5 |
-| 5 | verify/HC/_hc_combine_final_norm_segmented_kernel | 79.0000 | 9.8451 | 777.7656 | 8 |
-| 6 | verify/Router/MoeInitRoutingV3 | 40.0000 | 19.0433 | 761.7331 | 9 |
-| 7 | commit/GDN.state/gdn_recoverssm_state_commit_kernel | 3.0000 | 221.4646 | 664.3939 | 6 |
-| 8 | verify/QSA/GenericBlockSparseAttention | 10.0000 | 60.1021 | 601.0208 | 1 |
-| 9 | verify/HC/_hc_gate_mix_kernel | 81.0000 | 6.6215 | 536.3385 | 11 |
-| 10 | verify/GDN/CausalConv1d | 30.0000 | 13.3715 | 401.1444 | 13 |
-| 11 | verify/HC/_hc_down_silu_inject_kernel | 80.0000 | 4.7873 | 382.9859 | 15 |
-| 12 | verify/PD/HixlBatchGet | 3.7463 | 83.5088 | 312.8463 | 18 |
-| 13 | verify/Logits/MatMulV3 | 1.0000 | 285.4763 | 285.4763 | 16 |
-| 14 | draft2/Logits/MatMulV3 | 1.0000 | 276.7878 | 276.7878 | 20 |
-| 15 | draft1/Logits/MatMulV3 | 1.0000 | 276.6778 | 276.6778 | 19 |
-| 16 | verify/Routed.activation/SwigluGroupQuant | 40.0000 | 6.0009 | 240.0357 | 22 |
-
-T_stage = Top16 + Tail − O + G = 12967.9777 + 6383.7270 − 195.5704 + 3475.9941 = **22632.1284 µs**。W=19351.7047，U=19156.1343。
-
-## [16k-1-pure-p](calls/16k-1-pure-p.md) · P 单次 forward · 调度 chunk 含 MTP
-
-按种子统计的淘汰记录 {'unstable arrival': 30, 'SLO': 30}。Bcal 相对实测的有符号误差 latency -29.3874%，tps 0.1650%。
-
-
-#### Top16 逐算子 MFU / MBU 与 Vector 1.5× 变化总览（一次 forward 总耗时，采样 10 步均值）
-
-- **Vector 算子汇总变化**：占 `Bcal` 总核耗时 **55.12%**；单步总耗时 `113315.58 µs` (`Bcal`) → `92245.92 µs` (`V1.5`, **1.23×**) → `92245.92 µs` (`F0-limit`, **1.23×**)。
-
-| 名次 | 模块路径 | 具体算子名 (Kernel/Type) | 类型 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 | 加速比 | MFU% (Bcal→F0) | MBU% (Bcal→F0) | 主导限制项与瓶颈说明 |
-|---:|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 31036.31 | 22544.97 | 22544.97 | 1.38× | - | 10.46% → 14.40% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 2 | `prefill/QSA` | `GenericBlockSparseAttention` | Cube/CV | 10.0 | 20946.01 | 20946.01 | 12429.88 | 1.69× | 30.82% → 51.94% | 50.44% → 85.00% | `HBM` |
-| 3 | `prefill/Routed.GMM1` | `GroupedMatmul` | Cube/CV | 40.0 | 16364.09 | 16364.09 | 13380.12 | 1.22× | 77.68% → 95.00% | 31.00% → 37.92% | `cube` |
-| 4 | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube/CV | 30.0 | 14691.35 | 14691.35 | 14691.35 | 1.00× | 97.34% → 97.34% | 11.36% → 11.36% | `already above compute target` |
-| 5 | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13767.72 | 10176.03 | 10176.03 | 1.35× | - | 10.26% → 13.88% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 6 | `prefill/GDN.projection` | `MatMulV3` | Cube/CV | 60.0 | 10600.85 | 10600.85 | 10077.15 | 1.05× | 91.44% → 96.19% | 9.80% → 10.31% | `HBM` |
-| 7 | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9809.18 | 8895.78 | 8895.78 | 1.10× | - | 56.01% → 61.76% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 8 | `prefill/Routed.GMM2` | `GroupedMatmul` | Cube/CV | 40.0 | 8829.72 | 8829.72 | 6690.06 | 1.32× | 71.98% → 95.00% | 45.90% → 60.58% | `cube` |
-| 9 | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7747.20 | 7270.09 | 7270.09 | 1.07× | - | 36.01% → 38.37% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 10 | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7009.68 | 5895.92 | 5895.92 | 1.19× | - | 26.14% → 31.08% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 11 | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5634.56 | 4694.81 | 4694.81 | 1.20× | - | 48.81% → 58.58% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 12 | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube/CV | 20.0 | 5573.79 | 5573.79 | 5573.79 | 1.00× | 97.10% → 97.10% | 11.28% → 11.28% | `already above compute target` |
-| 13 | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube/CV | 10.0 | 4248.18 | 4248.18 | 2049.04 | 2.07× | 4.68% → 9.70% | 30.78% → 63.81% | `vector` |
-| 14 | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4108.21 | 3352.26 | 3352.26 | 1.23× | - | 33.60% → 41.18% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 15 | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3758.84 | 2720.71 | 2720.71 | 1.38× | - | 4.82% → 6.66% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 16 | `prefill/GDN` | `fused_gdn_projection_prepare_kernel` | Vector | 30.0 | 3438.85 | 3327.64 | 3327.64 | 1.03× | - | 80.08% → 82.75% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-
-### Bcal · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/HC/TextGatedResidual | 81.0000 | 383.1644 | 31036.3136 | 1 |
-| 2 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 2094.6010 | 20946.0102 | 2 |
-| 3 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 409.1023 | 16364.0939 | 3 |
-| 4 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 489.7116 | 14691.3486 | 4 |
-| 5 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 458.9242 | 13767.7247 | 5 |
-| 6 | prefill/GDN.projection/MatMulV3 | 60.0000 | 176.6808 | 10600.8457 | 6 |
-| 7 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 122.6148 | 9809.1817 | 7 |
-| 8 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 220.7429 | 8829.7163 | 8 |
-| 9 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 193.6799 | 7747.1979 | 9 |
-| 10 | prefill/GDN/CausalConv1d | 30.0000 | 233.6559 | 7009.6771 | 10 |
-| 11 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 140.8639 | 5634.5559 | 11 |
-| 12 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 278.6894 | 5573.7870 | 12 |
-| 13 | prefill/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 424.8182 | 4248.1821 | 13 |
-| 14 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 136.9402 | 4108.2063 | 14 |
-| 15 | prefill/Aux/UnionSparseGen | 10.0000 | 375.8841 | 3758.8413 | 15 |
-| 16 | prefill/GDN/fused_gdn_projection_prepare_kernel | 30.0000 | 114.6285 | 3438.8537 | 16 |
-
-T_stage = Top16 + Tail − O + G = 167564.5359 + 38025.3102 − 774.6486 + 10754.5275 = **215569.7251 µs**。W=205589.8461，U=204815.1976。
-
-### F0-limit · Top16 · P 单次 forward · 调度 chunk 含 MTP
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | prefill/HC/TextGatedResidual | 81.0000 | 278.3329 | 22544.9668 | 1 |
-| 2 | prefill/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 489.7116 | 14691.3486 | 4 |
-| 3 | prefill/Routed.GMM1/GroupedMatmul | 40.0000 | 334.5031 | 13380.1232 | 3 |
-| 4 | prefill/QSA/GenericBlockSparseAttention | 10.0000 | 1242.9879 | 12429.8790 | 2 |
-| 5 | prefill/GDN/ChunkGatedDeltaRuleFwd | 30.0000 | 339.2010 | 10176.0313 | 5 |
-| 6 | prefill/GDN.projection/MatMulV3 | 60.0000 | 167.9524 | 10077.1464 | 6 |
-| 7 | prefill/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 111.1973 | 8895.7807 | 7 |
-| 8 | prefill/Router/MoeInitRoutingV3 | 40.0000 | 181.7523 | 7270.0918 | 9 |
-| 9 | prefill/Routed.GMM2/GroupedMatmul | 40.0000 | 167.2515 | 6690.0616 | 8 |
-| 10 | prefill/GDN/CausalConv1d | 30.0000 | 196.5306 | 5895.9181 | 10 |
-| 11 | prefill/QSA.projection/QuantBatchMatmulV3 | 20.0000 | 278.6894 | 5573.7870 | 12 |
-| 12 | prefill/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 117.3703 | 4694.8102 | 11 |
-| 13 | prefill/GDN.norm/_layer_norm_fwd_1pass_kernel_npu | 30.0000 | 111.7420 | 3352.2613 | 14 |
-| 14 | prefill/GDN/fused_gdn_projection_prepare_kernel | 30.0000 | 110.9215 | 3327.6445 | 16 |
-| 15 | prefill/Aux/UnionSparseGen | 10.0000 | 272.0713 | 2720.7131 | 15 |
-| 16 | prefill/Routed.activation/SwigluGroupQuant | 40.0000 | 63.1113 | 2524.4539 | 17 |
-
-T_stage = Top16 + Tail − O + G = 134245.0176 + 31733.9940 − 268.4058 + 10754.5275 = **176465.1332 µs**。W=165979.0116，U=165710.6057。
-
-## [16k-1k-pure-d](calls/16k-1k-pure-d.md) · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-按种子统计的淘汰记录 {}。Bcal 相对实测的有符号误差 latency 5.1390%，tps 11.8434%。
-
-
-#### Top16 逐算子 MFU / MBU 与 Vector 1.5× 变化总览（一次 forward 总耗时，采样 41 步均值）
-
-- **Vector 算子汇总变化**：占 `Bcal` 总核耗时 **53.93%**；单步总耗时 `27265.73 µs` (`Bcal`) → `22695.97 µs` (`V1.5`, **1.20×**) → `22695.97 µs` (`F0-limit`, **1.20×**)。
-
-| 名次 | 模块路径 | 具体算子名 (Kernel/Type) | 类型 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 | 加速比 | MFU% (Bcal→F0) | MBU% (Bcal→F0) | 主导限制项与瓶颈说明 |
-|---:|---|---|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | `verify/QSA` | `GenericBlockSparseAttention` | Cube/CV | 10.0 | 10349.58 | 10349.58 | 2240.02 | 4.62× | 1.44% → 6.65% | 18.40% → 85.00% | `HBM` |
-| 2 | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 8517.86 | 5839.23 | 5839.23 | 1.46× | - | 21.50% → 31.36% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 3 | `verify/HC` | `TextGatedResidual` | Vector | 81.0 | 5234.77 | 4719.99 | 4719.99 | 1.11× | - | 5.75% → 6.38% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 4 | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 3286.42 | 2485.13 | 2485.13 | 1.32× | - | 55.72% → 73.68% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 5 | `verify/Routed.GMM1` | `GroupedMatmul` | Cube/CV | 40.0 | 2785.40 | 2785.40 | 3188.52 | 0.87× | 28.52% → 24.92% | 97.30% → 85.00% | `HBM` |
-| 6 | `verify/Routed.GMM2` | `GroupedMatmul` | Cube/CV | 40.0 | 1690.13 | 1690.13 | 1677.89 | 1.01× | 23.50% → 23.67% | 84.38% → 85.00% | `HBM` |
-| 7 | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 1239.93 | 1160.76 | 1160.76 | 1.07× | - | 10.55% → 11.27% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 8 | `draft1/QSA` | `GenericBlockSparseAttention` | Cube/CV | 1.0 | 1061.89 | 1061.89 | 224.00 | 4.74× | 1.40% → 6.65% | 17.93% → 85.00% | `HBM` |
-| 9 | `verify/Logits` | `MatMulV3` | Cube/CV | 1.0 | 1018.08 | 1018.08 | 951.69 | 1.07× | 88.80% → 95.00% | 27.01% → 28.89% | `cube` |
-| 10 | `verify/GDN.projection` | `MatMulV3` | Cube/CV | 60.0 | 1009.50 | 1009.50 | 486.06 | 2.08× | 45.01% → 93.48% | 15.80% → 32.81% | `HBM` |
-| 11 | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube/CV | 10.0 | 894.60 | 894.60 | 577.08 | 1.55× | 2.15% → 3.33% | 54.83% → 85.00% | `HBM` |
-| 12 | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 882.03 | 742.99 | 742.99 | 1.19× | - | 22.76% → 27.02% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 13 | `verify/GDN.projection` | `QuantBatchMatmulV3` | Cube/CV | 30.0 | 858.55 | 858.55 | 705.59 | 1.22× | 78.07% → 95.00% | 28.76% → 35.00% | `cube` |
-| 14 | `verify/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 836.01 | 836.01 | 836.01 | 1.00× | - | - | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-| 15 | `draft2/QSA` | `GenericBlockSparseAttention` | Cube/CV | 1.0 | 422.34 | 422.34 | 74.77 | 5.65× | 1.18% → 6.64% | 15.05% → 85.00% | `HBM` |
-| 16 | `verify/Routed.activation` | `SwigluGroupQuant` | Vector | 40.0 | 399.89 | 336.83 | 336.83 | 1.19× | - | 25.16% → 29.87% | 未拆出流水残余/不可提速部分 (`unresolved residual`，实测耗时中不可归入 MAC/Vector 的固定开销) |
-
-### Bcal · Top16 · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | verify/QSA/GenericBlockSparseAttention | 10.0000 | 1034.9575 | 10349.5750 | 1 |
-| 2 | verify/GDN/gdn_recoverssm_verify_chunked_kernel | 30.0000 | 283.9286 | 8517.8583 | 2 |
-| 3 | verify/HC/TextGatedResidual | 81.0000 | 64.6268 | 5234.7723 | 3 |
-| 4 | commit/GDN.state/gdn_recoverssm_state_commit_kernel | 3.0000 | 1095.4724 | 3286.4171 | 4 |
-| 5 | verify/Routed.GMM1/GroupedMatmul | 40.0000 | 69.6349 | 2785.3970 | 5 |
-| 6 | verify/Routed.GMM2/GroupedMatmul | 40.0000 | 42.2534 | 1690.1345 | 6 |
-| 7 | verify/Router/MoeInitRoutingV3 | 40.0000 | 30.9982 | 1239.9283 | 7 |
-| 8 | draft1/QSA/GenericBlockSparseAttention | 1.0000 | 1061.8893 | 1061.8893 | 8 |
-| 9 | verify/Logits/MatMulV3 | 1.0000 | 1018.0809 | 1018.0809 | 9 |
-| 10 | verify/GDN.projection/MatMulV3 | 60.0000 | 16.8249 | 1009.4958 | 10 |
-| 11 | verify/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 89.4602 | 894.6015 | 11 |
-| 12 | verify/GDN/CausalConv1d | 30.0000 | 29.4009 | 882.0267 | 12 |
-| 13 | verify/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 28.6184 | 858.5534 | 13 |
-| 14 | verify/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 10.4502 | 836.0122 | 14 |
-| 15 | draft2/QSA/GenericBlockSparseAttention | 1.0000 | 422.3387 | 422.3387 | 15 |
-| 16 | verify/Routed.activation/SwigluGroupQuant | 40.0000 | 9.9974 | 399.8949 | 16 |
-
-T_stage = Top16 + Tail − O + G = 40486.9758 + 10074.4107 − 171.7910 + 384.1748 = **50773.7703 µs**。W=50561.3865，U=50389.5955。
-
-### F0-limit · Top16 · D 整步（service step）· verify + draft1 + draft2 + 异步提交
-
-| 名次 | 分支/路径/Type | 次/步 | 单次 µs | 累计 µs/步 | 上档排名 |
-|---|---|---|---|---|---|
-| 1 | verify/GDN/gdn_recoverssm_verify_chunked_kernel | 30.0000 | 194.6409 | 5839.2284 | 2 |
-| 2 | verify/HC/TextGatedResidual | 81.0000 | 58.2715 | 4719.9879 | 3 |
-| 3 | verify/Routed.GMM1/GroupedMatmul | 40.0000 | 79.7130 | 3188.5198 | 5 |
-| 4 | commit/GDN.state/gdn_recoverssm_state_commit_kernel | 3.0000 | 828.3779 | 2485.1338 | 4 |
-| 5 | verify/QSA/GenericBlockSparseAttention | 10.0000 | 224.0020 | 2240.0198 | 1 |
-| 6 | verify/Routed.GMM2/GroupedMatmul | 40.0000 | 41.9473 | 1677.8927 | 6 |
-| 7 | verify/Router/MoeInitRoutingV3 | 40.0000 | 29.0190 | 1160.7597 | 7 |
-| 8 | verify/Logits/MatMulV3 | 1.0000 | 951.6900 | 951.6900 | 9 |
-| 9 | verify/HC/_hc_combine_final_rowpair_kernel | 80.0000 | 10.4502 | 836.0122 | 14 |
-| 10 | verify/GDN/CausalConv1d | 30.0000 | 24.7662 | 742.9865 | 12 |
-| 11 | verify/GDN.projection/QuantBatchMatmulV3 | 30.0000 | 23.5197 | 705.5924 | 13 |
-| 12 | verify/QSA.Indexer/QuantLightningIndexerV2 | 10.0000 | 57.7078 | 577.0776 | 11 |
-| 13 | verify/GDN.projection/MatMulV3 | 60.0000 | 8.1010 | 486.0597 | 10 |
-| 14 | verify/Routed.activation/SwigluGroupQuant | 40.0000 | 8.4208 | 336.8303 | 16 |
-| 15 | verify/Router.finalize/MoeFinalizeRoutingV2 | 40.0000 | 8.1190 | 324.7590 | 19 |
-| 16 | verify/Router/MoeGatingTopK | 40.0000 | 8.0228 | 320.9101 | 17 |
-
-T_stage = Top16 + Tail − O + G = 26593.4599 + 8280.1691 − 12.9904 + 384.1748 = **35244.8134 µs**。W=34873.6290，U=34860.6386。
+# A5 Qwen4-35B-A3B · C8（W4A8C8-PLE-MXFP8） · 5-Case 校准与极限仿真评审报告
+
+[返回根目录](../README.md) · [切换至 C4 报告](../c4/REVIEW.md) · [服务汇总 CSV](../data/summary_f0_f3.csv) · [Top16 CSV](../data/top16.csv) · [校准误差 CSV](../data/errors.csv) · [校验报告](../data/verify.json)
+
+> **口径与档位说明（一眼看懂表头与 F0 / F3 区别）**
+> - **硬件与极限目标**：Ascend A5（`ATLAS_950_486T_96G`，32 有效核 = `432 / 865 / 1730 TOPS` BF16/FP8/FP4；IEEE FP32 `HF32=NO` 按 `27 TOPS` 裸峰计价；HBM 带宽 $H = 4 \times 1024^4\text{ B/s} = 4.398\text{ TB/s}$）；极限目标 **`MFU = 95%`**、**`MBU = 85%`**、**通信/PD/Host 带宽利用率 `0.80`**、**`Vector = 1.5×`** 提速（受 `85% HBM` 字节物理下界保护，严禁 `min(t0, t_target)` 静默截断）。
+> - **`B0`（实测基线）**：`195.161.21.37` 2026-12-29 晚实测成绩（纯 P 取 Total 逻辑输入吞吐与 TTFT；纯 D 取 AISBench Stable 窗口有效输出吞吐与 TPOT）。
+> - **`Bcal`（校准基线）**：固定原并发 `CC` 与发包率 `RR`，使用实测算子效率回放服务队列，验证步长与队列模型准度。
+> - **`V1.5`（仅 Vector 1.5×）**：原负载下仅开启 Vector 1.5× 提速，用于隔离观测纯 Vector 算子优化收益。
+> - **`F0-limit`（原负载极限）**：**固定原并发 `CC` 与发包率 `RR` 不变**，将全部算子拉到 95/85/0.80/1.5× 极限。用于**同形状下苹果对苹果对比单算子加速比与 MFU/MBU 变化**（纯 P 因发包率 `RR` 固定，收益主要体现为 **TTFT 大幅下降**）。
+> - **`F3`（满压择优最终极限，对外最终极限成绩）**：在全部算子达 `F0-limit` 效率的基础上，**在不触碰时延红线（16K P TTFT < 2s、128K P < 15s、128K 单前缀 P < 7s；纯 D TPOT < 20 ms）且不超显存 KV Bound 的前提下，重搜最优并发 `CC` 与发包率 `RR`**，打满整卡极限吞吐。
+> - **Top16 耗时口径**：全部按**一次 forward（或 D 整步 service step）的累计耗时 = `单次耗时 × 每步调用次数`** 统计与排序，严格满足阶段恒等式 `T_stage = Top16 + Tail − O（跨流重叠） + G（调度空泡）`。
+
+## 一、C8 全量 5-Case 端到端核心成绩总表
+
+| Case | 并发与负载变化 (B0 → F3) | 核心时延变化 (B0 → F0-limit → F3) | 实测 B0 (TPS/卡) | 校准 Bcal (TPS/卡) | 仅 Vector V1.5 (TPS/卡) | 原负载极限 F0-limit (较 B0) | **满压择优最终极限 F3 (较 B0)** | Vector 单步提速 | 详情 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| [`16k-1-pure-p`](#case-1-16k-1-pure-p) | CC `111→128`, RR `2.30→2.82/s` | TTFT `609.6 → 352.7 → 353.6 ms` | 37,622.3 | 37,684.3 | 37,692.6 | 37,699.6 (+0.2%) | **46,219.7 (+22.9% / 1.23×)** | 1.23× | [逐调用明细](calls/16k-1-pure-p.md) |
+| [`16k-1k-pure-d`](#case-2-16k-1k-pure-d) | CC `128→128` (槽位 `128→128`, KV `61.2%→48.0%`) | TPOT `18.10 → 13.23 → 13.23 ms` | 8,607.1 | 9,626.5 | 10,558.2 | 13,760.1 (+59.9%) | **13,760.1 (+59.9% / 1.60×)** | 1.20× | [逐调用明细](calls/16k-1k-pure-d.md) |
+| [`128k-1-pure-p`](#case-3-128k-1-pure-p) | CC `20→96`, RR `0.24→0.33/s` | TTFT `9162.7 → 3059.0 → 3059.0 ms` | 30,803.2 | 31,726.4 | 31,758.7 | 31,821.2 (+3.3%) | **42,621.9 (+38.4% / 1.38×)** | 1.23× | [逐调用明细](calls/128k-1-pure-p.md) |
+| [`128k-1-single-prefix-pure-p`](#case-4-128k-1-single-prefix-pure-p) | CC `50→32`, RR `2.07→2.79/s` | TTFT `4384.3 → 357.5 → 359.5 ms` | 252,946.0 | 269,112.8 | 271,756.7 | 272,034.4 (+7.5%) | **365,077.3 (+44.3% / 1.44×)** | 1.22× | [逐调用明细](calls/128k-1-single-prefix-pure-p.md) |
+| [`128k-1k-pure-d`](#case-5-128k-1k-pure-d) | CC `46→30` (槽位 `35→30`, KV `99.6%→84.8%`) | TPOT `10.20 → 9.35 → 7.54 ms` | 3,818.8 | 3,544.6 | 3,666.5 | 4,748.6 (+24.3%) | **5,778.3 (+51.3% / 1.51×)** | 1.11× | [逐调用明细](calls/128k-1k-pure-d.md) |
+
+---
+
+## 二、C8 逐 Case 完整详情（并发 / TTFT & TPOT / Vector 变化 / F3 & F0 Top16 MFU·MBU）
+
+<a id="case-1-16k-1-pure-p"></a>
+### 1. `16k-1-pure-p` · 16K 纯 P（无前缀缓存，输出 1 token）
+
+[查看本 Case 逐形状与完整榜外明细](calls/16k-1-pure-p.md)
+
+- **负载与极限成绩演进**：CC `111→128`, RR `2.30→2.82/s`；TTFT `609.6 → 352.7 → 353.6 ms`；吞吐 `B0 37,622.3` → `F0-limit 37,699.6` → **`F3 46,219.7 TPS/卡`（+22.9% / 1.23×）**。
+- **Vector 算子变化汇总**：占 `Bcal` 总核耗时 **55.38%**；同负载单步总耗时 `113846.56 µs` (`Bcal`) → `92776.90 µs` (`V1.5`, **1.23×**) → `92776.90 µs` (`F0-limit`, **1.23×**)；最终 **`F3` 工况**下为 `92729.87 µs/步`（占 F3 总核耗时 **56.01%**）。
+- **单步总耗时与校准**：P 单次 forward（调度 chunk 含 MTP） `T_stage` 从 `215569.73 µs` (`Bcal`) → `176465.13 µs` (`F0-limit`, 1.22×) → **`176337.64 µs` (`F3`, 1.22×)**。校准 `Bcal` 相对实测 `B0`：TPS 误差 `+0.16%`，TTFT 误差 `-29.39%`。（注：纯 P 压测卡在临界饱和点 $\rho \approx 1$，微小步长偏差会被 $D/D/1$ 有限时域排队漂移放大，但单请求吞吐 TPS 误差仅数个百分点。）
+
+#### 1) 并发、KV 占用与 TTFT/TPOT 全档位演进
+
+| 档位 | 口径定位 | 发包率 RR (/s) | 客户端并发 CC | 在跑 / 排队 (active/wait) | KV 占用率 (总容量) | TTFT (ms) | TPOT (ms) | 吞吐 TPS/卡 | 相对 B0 | 状态/约束 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `B0` | 实测基线 | 2.300 | 111 | 1 / 0 | 0.47% (4.68M) | 609.60 | — | 37,622.26 | 0.00% | 实测基准 |
+| `Bcal` | 原负载校准基线 | 2.300 | 111 | 1.0 / 1 | 0.35% (4.68M) | 430.45 | — | 37,684.32 | +0.16% | 满足 SLO 与 KV 约束 |
+| `V1.5` | 原负载仅开 Vector 1.5× | 2.300 | 111 | 0.9 / 0 | 0.35% (4.68M) | 387.95 | — | 37,692.55 | +0.19% | 满足 SLO 与 KV 约束 |
+| `F0-limit` | 原负载全算子 95/85/1.5× | 2.300 | 111 | 0.8 / 0 | 0.35% (4.68M) | 352.67 | — | 37,699.60 | +0.21% | 满足 SLO 与 KV 约束 |
+| **`F3`** | **满压择优最终极限** | **2.821** | **128** | **1.0 / 1** | **0.35% (4.68M)** | **353.57** | **—** | **46,219.68** | **+22.85%** | **满足 SLO 与 KV 约束** |
+
+> 注：未校准裸仿真 `Braw`（`ModelRunner` 代表形状对照）吞吐为 `15,644.88` TPS/卡（详见 [service.csv](../data/service.csv)）。
+
+#### 2) 最终极限 `F3` vs 原负载 `Bcal / V1.5 / F0-limit` · Top16 算子 MFU / MBU 与瓶颈明细（按 `F3` 一次 forward 累计耗时排序）
+
+| F3 排名 (原排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **1** (#1) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 31036.31 | 22544.97 | 22544.97 (1.38×) | **22544.97** | — | 10.46% → 14.40% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=314.49µs/次 |
+| **2** (#4) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14691.35 | 14691.35 | 14691.35 (1.00×) | **14691.35** | 97.34% → 97.34% | 11.36% → 11.36% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **3** (#3) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 16364.09 | 16364.09 | 13380.12 (1.22×) | **13380.12** | 77.68% → 95.00% | 31.00% → 37.92% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=334.50µs |
+| **4** (#2) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 20946.01 | 20946.01 | 12429.88 (1.69×) | **12126.31** | 30.82% → 51.96% | 50.44% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=1242.99µs |
+| **5** (#5) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13767.72 | 10176.03 | 10176.03 (1.35×) | **10176.03** | — | 10.26% → 13.88% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=359.17µs/次 |
+| **6** (#6) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10600.85 | 10600.85 | 10077.15 (1.05×) | **10077.15** | 91.44% → 96.19% | 9.80% → 10.31% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=20.37µs |
+| **7** (#7) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9809.18 | 8895.78 | 8895.78 (1.10×) | **8895.78** | — | 56.01% → 61.76% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.25µs/次 |
+| **8** (#9) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7747.20 | 7270.09 | 7270.09 (1.07×) | **7270.09** | — | 36.01% → 38.37% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=35.78µs/次 |
+| **9** (#8) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8829.72 | 8829.72 | 6690.06 (1.32×) | **6690.06** | 71.98% → 95.00% | 45.90% → 60.58% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=167.25µs |
+| **10** (#10) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7009.68 | 5895.92 | 5895.92 (1.19×) | **5895.92** | — | 26.14% → 31.08% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=111.38µs/次 |
+| **11** (#12) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5573.79 | 5573.79 | 5573.79 (1.00×) | **5573.79** | 97.10% → 97.10% | 11.28% → 11.28% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **12** (#11) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5634.56 | 4694.81 | 4694.81 (1.20×) | **4694.81** | — | 48.81% → 58.58% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=70.48µs/次 |
+| **13** (#14) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4108.21 | 3352.26 | 3352.26 (1.23×) | **3352.26** | — | 33.60% → 41.18% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=75.59µs/次 |
+| **14** (#16) | `prefill/GDN` | `fused_gdn_projection_prepare_kernel` | Vector | 30.0 | 3438.85 | 3327.64 | 3327.64 (1.03×) | **3327.64** | — | 80.08% → 82.75% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=11.12µs/次 |
+| **15** (#15) | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3758.84 | 2720.71 | 2720.71 (1.38×) | **2712.22** | — | 4.82% → 6.66% (F3: 6.43%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=311.44µs/次 |
+| **16** (#17) | `prefill/Routed.activation` | `SwigluGroupQuant` | Vector | 40.0 | 3388.27 | 2524.45 | 2524.45 (1.34×) | **2524.45** | — | 63.33% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=63.11µs |
+
+#### 3) 阶段总耗时对账（`T_stage = Top16 + Tail − O + G`）
+
+| 档位 | Top16 累计 µs | 榜外 Tail µs | 跨流重叠 O µs | 调度空泡 G µs | **阶段总耗时 T_stage µs** | 相对 Bcal 提速 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bcal` | 167564.54 | 38025.31 | 774.65 | 10754.53 | 215569.73 | 1.00× |
+| `V1.5` | 150132.20 | 34387.99 | 774.65 | 10754.53 | 194500.07 | 1.11× |
+| `F0-limit` | 134245.02 | 31733.99 | 268.41 | 10754.53 | 176465.13 | 1.22× |
+| **`F3`** | **133932.96** | **31615.33** | **268.41** | **11057.76** | **176337.64** | **1.22×** |
+
+<details><summary>展开查看：按原负载 Bcal 排序的 Top16 对照表（便于对照历史基线排名）</summary>
+
+| Bcal 排名 (F3 排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 (F3 #1) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 31036.31 | 22544.97 | 22544.97 (1.38×) | **22544.97** | — | 10.46% → 14.40% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=314.49µs/次 |
+| 2 (F3 #4) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 20946.01 | 20946.01 | 12429.88 (1.69×) | **12126.31** | 30.82% → 51.96% | 50.44% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=1242.99µs |
+| 3 (F3 #3) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 16364.09 | 16364.09 | 13380.12 (1.22×) | **13380.12** | 77.68% → 95.00% | 31.00% → 37.92% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=334.50µs |
+| 4 (F3 #2) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14691.35 | 14691.35 | 14691.35 (1.00×) | **14691.35** | 97.34% → 97.34% | 11.36% → 11.36% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 5 (F3 #5) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13767.72 | 10176.03 | 10176.03 (1.35×) | **10176.03** | — | 10.26% → 13.88% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=359.17µs/次 |
+| 6 (F3 #6) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10600.85 | 10600.85 | 10077.15 (1.05×) | **10077.15** | 91.44% → 96.19% | 9.80% → 10.31% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=20.37µs |
+| 7 (F3 #7) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9809.18 | 8895.78 | 8895.78 (1.10×) | **8895.78** | — | 56.01% → 61.76% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.25µs/次 |
+| 8 (F3 #9) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8829.72 | 8829.72 | 6690.06 (1.32×) | **6690.06** | 71.98% → 95.00% | 45.90% → 60.58% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=167.25µs |
+| 9 (F3 #8) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7747.20 | 7270.09 | 7270.09 (1.07×) | **7270.09** | — | 36.01% → 38.37% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=35.78µs/次 |
+| 10 (F3 #10) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7009.68 | 5895.92 | 5895.92 (1.19×) | **5895.92** | — | 26.14% → 31.08% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=111.38µs/次 |
+| 11 (F3 #12) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5634.56 | 4694.81 | 4694.81 (1.20×) | **4694.81** | — | 48.81% → 58.58% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=70.48µs/次 |
+| 12 (F3 #11) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5573.79 | 5573.79 | 5573.79 (1.00×) | **5573.79** | 97.10% → 97.10% | 11.28% → 11.28% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 13 (F3 #18) | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 4248.18 | 4248.18 | 2049.04 (2.07×) | **2016.30** | 4.68% → 9.70% (F3: 9.15%) | 30.78% → 63.81% (F3: 60.39%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=181.94µs |
+| 14 (F3 #13) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4108.21 | 3352.26 | 3352.26 (1.23×) | **3352.26** | — | 33.60% → 41.18% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=75.59µs/次 |
+| 15 (F3 #15) | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3758.84 | 2720.71 | 2720.71 (1.38×) | **2712.22** | — | 4.82% → 6.66% (F3: 6.43%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=311.44µs/次 |
+| 16 (F3 #14) | `prefill/GDN` | `fused_gdn_projection_prepare_kernel` | Vector | 30.0 | 3438.85 | 3327.64 | 3327.64 (1.03×) | **3327.64** | — | 80.08% → 82.75% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=11.12µs/次 |
+
+</details>
+
+---
+
+<a id="case-2-16k-1k-pure-d"></a>
+### 2. `16k-1k-pure-d` · 16K/1K 纯 D（Stable 窗口有效输出）
+
+[查看本 Case 逐形状与完整榜外明细](calls/16k-1k-pure-d.md)
+
+- **负载与极限成绩演进**：CC `128→128` (槽位 `128→128`, KV `61.2%→48.0%`)；TPOT `18.10 → 13.23 → 13.23 ms`；吞吐 `B0 8,607.1` → `F0-limit 13,760.1` → **`F3 13,760.1 TPS/卡`（+59.9% / 1.60×）**。
+- **Vector 算子变化汇总**：占 `Bcal` 总核耗时 **54.81%**；同负载单步总耗时 `27711.43 µs` (`Bcal`) → `23141.66 µs` (`V1.5`, **1.20×**) → `23141.66 µs` (`F0-limit`, **1.20×**)；最终 **`F3` 工况**下为 `23147.08 µs/步`（占 F3 总核耗时 **66.36%**）。
+- **单步总耗时与校准**：D 整步（verify + draft1 + draft2 + 异步提交） `T_stage` 从 `50773.77 µs` (`Bcal`) → `35244.81 µs` (`F0-limit`, 1.44×) → **`35381.60 µs` (`F3`, 1.44×)**。校准 `Bcal` 相对实测 `B0`：TPS 误差 `+11.84%`，TPOT 误差 `+5.14%`。
+
+#### 1) 并发、KV 占用与 TTFT/TPOT 全档位演进
+
+| 档位 | 口径定位 | 发包率 RR (/s) | 客户端并发 CC | 在跑 / 排队 (active/wait) | KV 占用率 (总容量) | TTFT (ms) | TPOT (ms) | 吞吐 TPS/卡 | 相对 B0 | 状态/约束 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `B0` | 实测基线 | 0.000 | 128 | 128 / 0 | 61.16% (4.68M) | 778.80 | 18.10 | 8,607.12 | 0.00% | 实测基准 |
+| `Bcal` | 原负载校准基线 | 0.000 | 128 | 125.3 / 0 | 47.97% (4.68M) | 50.91 | 19.03 | 9,626.50 | +11.84% | 满足 SLO 与 KV 约束 |
+| `V1.5` | 原负载仅开 Vector 1.5× | 0.000 | 128 | 125.2 / 0 | 47.97% (4.68M) | 46.34 | 17.32 | 10,558.23 | +22.67% | 满足 SLO 与 KV 约束 |
+| `F0-limit` | 原负载全算子 95/85/1.5× | 0.000 | 128 | 124.9 / 0 | 47.97% (4.68M) | 35.38 | 13.23 | 13,760.13 | +59.87% | 满足 SLO 与 KV 约束 |
+| **`F3`** | **满压择优最终极限** | **0.000** | **128** | **124.9 / 0** | **47.97% (4.68M)** | **35.38** | **13.23** | **13,760.13** | **+59.87%** | **满足 SLO 与 KV 约束** |
+
+> 注：未校准裸仿真 `Braw`（`ModelRunner` 代表形状对照）吞吐为 `1,590.78` TPS/卡（详见 [service.csv](../data/service.csv)）。
+
+#### 2) 最终极限 `F3` vs 原负载 `Bcal / V1.5 / F0-limit` · Top16 算子 MFU / MBU 与瓶颈明细（按 `F3` 一次 forward 累计耗时排序）
+
+| F3 排名 (原排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **1** (#2) | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 8517.86 | 5839.23 | 5839.23 (1.46×) | **5839.23** | — | 21.50% → 31.36% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=267.86µs/次 |
+| **2** (#3) | `verify/HC` | `TextGatedResidual` | Vector | 81.0 | 5234.77 | 4719.99 | 4719.99 (1.11×) | **4719.99** | — | 5.75% → 6.38% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=19.07µs/次 |
+| **3** (#5) | `verify/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 2785.40 | 2785.40 | 3188.52 (0.87×) | **3188.52** | 28.52% → 24.92% | 97.30% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=79.71µs |
+| **4** (#4) | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 3286.42 | 2485.13 | 2485.13 (1.32×) | **2485.13** | — | 55.72% → 73.68% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=801.28µs/次 |
+| **5** (#1) | `verify/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 10349.58 | 10349.58 | 2240.02 (4.62×) | **2240.02** | 1.44% → 6.65% | 18.40% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=224.00µs |
+| **6** (#6) | `verify/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 1690.13 | 1690.13 | 1677.89 (1.01×) | **1677.89** | 23.50% → 23.67% | 84.38% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=41.95µs |
+| **7** (#7) | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 1239.93 | 1160.76 | 1160.76 (1.07×) | **1160.76** | — | 10.55% → 11.27% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=5.94µs/次 |
+| **8** (#9) | `verify/Logits` | `MatMulV3` | Cube | 1.0 | 1018.08 | 1018.08 | 951.69 (1.07×) | **951.69** | 88.80% → 95.00% | 27.01% → 28.89% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=951.69µs |
+| **9** (#14) | `verify/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 836.01 | 836.01 | 836.01 (1.00×) | **836.01** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=1.95µs/次 |
+| **10** (#12) | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 882.03 | 742.99 | 742.99 (1.19×) | **742.99** | — | 22.76% → 27.02% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=13.90µs/次 |
+| **11** (#13) | `verify/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 858.55 | 858.55 | 705.59 (1.22×) | **705.59** | 78.07% → 95.00% | 28.76% → 35.00% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=23.52µs |
+| **12** (#11) | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 894.60 | 894.60 | 577.08 (1.55×) | **577.08** | 2.15% → 3.33% | 54.83% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=57.71µs |
+| **13** (#10) | `verify/GDN.projection` | `MatMulV3` | Cube | 60.0 | 1009.50 | 1009.50 | 486.06 (2.08×) | **486.06** | 45.01% → 93.48% | 15.80% → 32.81% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=3.13µs |
+| **14** (#16) | `verify/Routed.activation` | `SwigluGroupQuant` | Vector | 40.0 | 399.89 | 336.83 | 336.83 (1.19×) | **336.83** | — | 25.16% → 29.87% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=4.73µs/次 |
+| **15** (#19) | `verify/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 377.18 | 324.76 | 324.76 (1.16×) | **324.76** | — | 34.18% → 39.70% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=3.93µs/次 |
+| **16** (#17) | `verify/Router` | `MoeGatingTopK` | Vector | 40.0 | 386.57 | 320.91 | 320.91 (1.20×) | **320.91** | — | 1.91% → 2.30% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=4.92µs/次 |
+
+#### 3) 阶段总耗时对账（`T_stage = Top16 + Tail − O + G`）
+
+| 档位 | Top16 累计 µs | 榜外 Tail µs | 跨流重叠 O µs | 调度空泡 G µs | **阶段总耗时 T_stage µs** | 相对 Bcal 提速 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bcal` | 40486.98 | 10074.41 | 171.79 | 384.17 | 50773.77 | 1.00× |
+| `V1.5` | 36256.71 | 9734.92 | 171.64 | 384.17 | 46204.16 | 1.10× |
+| `F0-limit` | 26593.46 | 8280.17 | 12.99 | 384.17 | 35244.81 | 1.44× |
+| **`F3`** | **26593.46** | **8285.58** | **12.99** | **515.55** | **35381.60** | **1.44×** |
+
+<details><summary>展开查看：按原负载 Bcal 排序的 Top16 对照表（便于对照历史基线排名）</summary>
+
+| Bcal 排名 (F3 排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 (F3 #5) | `verify/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 10349.58 | 10349.58 | 2240.02 (4.62×) | **2240.02** | 1.44% → 6.65% | 18.40% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=224.00µs |
+| 2 (F3 #1) | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 8517.86 | 5839.23 | 5839.23 (1.46×) | **5839.23** | — | 21.50% → 31.36% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=267.86µs/次 |
+| 3 (F3 #2) | `verify/HC` | `TextGatedResidual` | Vector | 81.0 | 5234.77 | 4719.99 | 4719.99 (1.11×) | **4719.99** | — | 5.75% → 6.38% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=19.07µs/次 |
+| 4 (F3 #4) | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 3286.42 | 2485.13 | 2485.13 (1.32×) | **2485.13** | — | 55.72% → 73.68% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=801.28µs/次 |
+| 5 (F3 #3) | `verify/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 2785.40 | 2785.40 | 3188.52 (0.87×) | **3188.52** | 28.52% → 24.92% | 97.30% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=79.71µs |
+| 6 (F3 #6) | `verify/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 1690.13 | 1690.13 | 1677.89 (1.01×) | **1677.89** | 23.50% → 23.67% | 84.38% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=41.95µs |
+| 7 (F3 #7) | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 1239.93 | 1160.76 | 1160.76 (1.07×) | **1160.76** | — | 10.55% → 11.27% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=5.94µs/次 |
+| 8 (F3 #26) | `draft1/QSA` | `GenericBlockSparseAttention` | Cube | 1.0 | 1061.89 | 1061.89 | 224.00 (4.74×) | **224.00** | 1.40% → 6.65% | 17.93% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=224.00µs |
+| 9 (F3 #8) | `verify/Logits` | `MatMulV3` | Cube | 1.0 | 1018.08 | 1018.08 | 951.69 (1.07×) | **951.69** | 88.80% → 95.00% | 27.01% → 28.89% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=951.69µs |
+| 10 (F3 #13) | `verify/GDN.projection` | `MatMulV3` | Cube | 60.0 | 1009.50 | 1009.50 | 486.06 (2.08×) | **486.06** | 45.01% → 93.48% | 15.80% → 32.81% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=3.13µs |
+| 11 (F3 #12) | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 894.60 | 894.60 | 577.08 (1.55×) | **577.08** | 2.15% → 3.33% | 54.83% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=57.71µs |
+| 12 (F3 #10) | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 882.03 | 742.99 | 742.99 (1.19×) | **742.99** | — | 22.76% → 27.02% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=13.90µs/次 |
+| 13 (F3 #11) | `verify/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 858.55 | 858.55 | 705.59 (1.22×) | **705.59** | 78.07% → 95.00% | 28.76% → 35.00% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=23.52µs |
+| 14 (F3 #9) | `verify/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 836.01 | 836.01 | 836.01 (1.00×) | **836.01** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=1.95µs/次 |
+| 15 (F3 #47) | `draft2/QSA` | `GenericBlockSparseAttention` | Cube | 1.0 | 422.34 | 422.34 | 74.77 (5.65×) | **74.77** | 1.18% → 6.64% | 15.05% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=74.77µs |
+| 16 (F3 #14) | `verify/Routed.activation` | `SwigluGroupQuant` | Vector | 40.0 | 399.89 | 336.83 | 336.83 (1.19×) | **336.83** | — | 25.16% → 29.87% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=4.73µs/次 |
+
+</details>
+
+---
+
+<a id="case-3-128k-1-pure-p"></a>
+### 3. `128k-1-pure-p` · 128K 纯 P（无前缀缓存，输出 1 token）
+
+[查看本 Case 逐形状与完整榜外明细](calls/128k-1-pure-p.md)
+
+- **负载与极限成绩演进**：CC `20→96`, RR `0.24→0.33/s`；TTFT `9162.7 → 3059.0 → 3059.0 ms`；吞吐 `B0 30,803.2` → `F0-limit 31,821.2` → **`F3 42,621.9 TPS/卡`（+38.4% / 1.38×）**。
+- **Vector 算子变化汇总**：占 `Bcal` 总核耗时 **46.70%**；同负载单步总耗时 `113816.26 µs` (`Bcal`) → `92857.81 µs` (`V1.5`, **1.23×**) → `92857.81 µs` (`F0-limit`, **1.23×**)；最终 **`F3` 工况**下为 `92857.81 µs/步`（占 F3 总核耗时 **51.10%**）。
+- **单步总耗时与校准**：P 单次 forward（调度 chunk 含 MTP） `T_stage` 从 `252451.66 µs` (`Bcal`) → `192230.43 µs` (`F0-limit`, 1.31×) → **`191184.99 µs` (`F3`, 1.32×)**。校准 `Bcal` 相对实测 `B0`：TPS 误差 `+3.00%`，TTFT 误差 `-55.87%`。（注：纯 P 压测卡在临界饱和点 $\rho \approx 1$，微小步长偏差会被 $D/D/1$ 有限时域排队漂移放大，但单请求吞吐 TPS 误差仅数个百分点。）
+
+#### 1) 并发、KV 占用与 TTFT/TPOT 全档位演进
+
+| 档位 | 口径定位 | 发包率 RR (/s) | 客户端并发 CC | 在跑 / 排队 (active/wait) | KV 占用率 (总容量) | TTFT (ms) | TPOT (ms) | 吞吐 TPS/卡 | 相对 B0 | 状态/约束 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `B0` | 实测基线 | 0.242 | 20 | 1 / 0 | 0.47% (4.68M) | 9,162.70 | — | 30,803.15 | 0.00% | 实测基准 |
+| `Bcal` | 原负载校准基线 | 0.242 | 20 | 1.0 / 0 | 2.80% (4.68M) | 4,043.23 | — | 31,726.44 | +3.00% | 满足 SLO 与 KV 约束 |
+| `V1.5` | 原负载仅开 Vector 1.5× | 0.242 | 20 | 0.9 / 0 | 2.80% (4.68M) | 3,707.89 | — | 31,758.66 | +3.10% | 满足 SLO 与 KV 约束 |
+| `F0-limit` | 原负载全算子 95/85/1.5× | 0.242 | 20 | 0.7 / 0 | 2.80% (4.68M) | 3,059.00 | — | 31,821.16 | +3.30% | 满足 SLO 与 KV 约束 |
+| **`F3`** | **满压择优最终极限** | **0.325** | **96** | **1.0 / 0** | **2.80% (4.68M)** | **3,058.96** | **—** | **42,621.93** | **+38.37%** | **满足 SLO 与 KV 约束** |
+
+> 注：未校准裸仿真 `Braw`（`ModelRunner` 代表形状对照）吞吐为 `15,590.28` TPS/卡（详见 [service.csv](../data/service.csv)）。
+
+#### 2) 最终极限 `F3` vs 原负载 `Bcal / V1.5 / F0-limit` · Top16 算子 MFU / MBU 与瓶颈明细（按 `F3` 一次 forward 累计耗时排序）
+
+| F3 排名 (原排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **1** (#2) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30958.38 | 22466.35 | 22466.35 (1.38×) | **22466.35** | — | 10.49% → 14.45% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=314.52µs/次 |
+| **2** (#1) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 44223.46 | 44223.46 | 19830.23 (2.23×) | **19548.77** | 20.36% → 45.41% (F3: 42.34%) | 33.25% → 74.16% (F3: 69.31%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=1945.02µs |
+| **3** (#5) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14618.88 | 14618.88 | 14618.88 (1.00×) | **14618.88** | 97.82% → 97.82% | 11.41% → 11.41% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **4** (#3) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 16234.16 | 16234.16 | 13380.12 (1.21×) | **13380.12** | 78.30% → 95.00% | 31.25% → 37.92% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=334.50µs |
+| **5** (#6) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13678.95 | 10111.79 | 10111.79 (1.35×) | **10111.79** | — | 10.33% → 13.97% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=356.72µs/次 |
+| **6** (#7) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10555.34 | 10555.34 | 10032.33 (1.05×) | **10032.33** | 91.84% → 96.62% | 9.84% → 10.36% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=20.37µs |
+| **7** (#4) | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 15904.91 | 15904.91 | 10002.68 (1.59×) | **9421.67** | 5.62% → 8.94% (F3: 6.32%) | 35.92% → 57.12% (F3: 40.60%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=942.17µs |
+| **8** (#8) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9779.18 | 8868.75 | 8868.75 (1.10×) | **8868.75** | — | 56.18% → 61.95% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.14µs/次 |
+| **9** (#10) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7694.61 | 7215.60 | 7215.60 (1.07×) | **7215.60** | — | 36.25% → 38.66% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=35.93µs/次 |
+| **10** (#9) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8728.97 | 8728.97 | 6690.06 (1.30×) | **6690.06** | 72.81% → 95.00% | 46.43% → 60.58% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=167.25µs |
+| **11** (#11) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7006.80 | 5898.84 | 5898.84 (1.19×) | **5898.84** | — | 26.15% → 31.06% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=110.80µs/次 |
+| **12** (#13) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5539.71 | 5539.71 | 5539.71 (1.00×) | **5539.71** | 97.70% → 97.70% | 11.34% → 11.34% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **13** (#12) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5593.37 | 4658.71 | 4658.71 (1.20×) | **4658.71** | — | 49.17% → 59.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=70.10µs/次 |
+| **14** (#15) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4122.20 | 3366.74 | 3366.74 (1.22×) | **3366.74** | — | 33.49% → 41.00% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=75.55µs/次 |
+| **15** (#17) | `prefill/GDN` | `fused_gdn_projection_prepare_kernel` | Vector | 30.0 | 3457.21 | 3346.68 | 3346.68 (1.03×) | **3346.68** | — | 79.65% → 82.28% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=11.05µs/次 |
+| **16** (#16) | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3862.26 | 2806.93 | 2806.93 (1.38×) | **2806.93** | — | 5.94% → 8.17% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=316.60µs/次 |
+
+#### 3) 阶段总耗时对账（`T_stage = Top16 + Tail − O + G`）
+
+| 档位 | Top16 累计 µs | 榜外 Tail µs | 跨流重叠 O µs | 调度空泡 G µs | **阶段总耗时 T_stage µs** | 相对 Bcal 提速 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bcal` | 202898.11 | 40830.49 | 773.98 | 9497.04 | 252451.66 | 1.00× |
+| `V1.5` | 186135.81 | 36634.33 | 773.98 | 9497.04 | 231493.20 | 1.09× |
+| `F0-limit` | 148834.39 | 34167.40 | 268.41 | 9497.04 | 192230.43 | 1.31× |
+| **`F3`** | **147971.93** | **33737.39** | **268.41** | **9744.08** | **191184.99** | **1.32×** |
+
+<details><summary>展开查看：按原负载 Bcal 排序的 Top16 对照表（便于对照历史基线排名）</summary>
+
+| Bcal 排名 (F3 排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 (F3 #2) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 44223.46 | 44223.46 | 19830.23 (2.23×) | **19548.77** | 20.36% → 45.41% (F3: 42.34%) | 33.25% → 74.16% (F3: 69.31%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=1945.02µs |
+| 2 (F3 #1) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30958.38 | 22466.35 | 22466.35 (1.38×) | **22466.35** | — | 10.49% → 14.45% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=314.52µs/次 |
+| 3 (F3 #4) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 16234.16 | 16234.16 | 13380.12 (1.21×) | **13380.12** | 78.30% → 95.00% | 31.25% → 37.92% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=334.50µs |
+| 4 (F3 #7) | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 15904.91 | 15904.91 | 10002.68 (1.59×) | **9421.67** | 5.62% → 8.94% (F3: 6.32%) | 35.92% → 57.12% (F3: 40.60%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=942.17µs |
+| 5 (F3 #3) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14618.88 | 14618.88 | 14618.88 (1.00×) | **14618.88** | 97.82% → 97.82% | 11.41% → 11.41% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 6 (F3 #5) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13678.95 | 10111.79 | 10111.79 (1.35×) | **10111.79** | — | 10.33% → 13.97% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=356.72µs/次 |
+| 7 (F3 #6) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10555.34 | 10555.34 | 10032.33 (1.05×) | **10032.33** | 91.84% → 96.62% | 9.84% → 10.36% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=20.37µs |
+| 8 (F3 #8) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9779.18 | 8868.75 | 8868.75 (1.10×) | **8868.75** | — | 56.18% → 61.95% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.14µs/次 |
+| 9 (F3 #10) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8728.97 | 8728.97 | 6690.06 (1.30×) | **6690.06** | 72.81% → 95.00% | 46.43% → 60.58% | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=167.25µs |
+| 10 (F3 #9) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7694.61 | 7215.60 | 7215.60 (1.07×) | **7215.60** | — | 36.25% → 38.66% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=35.93µs/次 |
+| 11 (F3 #11) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 7006.80 | 5898.84 | 5898.84 (1.19×) | **5898.84** | — | 26.15% → 31.06% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=110.80µs/次 |
+| 12 (F3 #13) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5593.37 | 4658.71 | 4658.71 (1.20×) | **4658.71** | — | 49.17% → 59.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=70.10µs/次 |
+| 13 (F3 #12) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5539.71 | 5539.71 | 5539.71 (1.00×) | **5539.71** | 97.70% → 97.70% | 11.34% → 11.34% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 14 (F3 #19) | `draft1/QSA` | `GenericBlockSparseAttention` | Cube | 1.0 | 4396.94 | 4396.94 | 1915.38 (2.30×) | **1872.01** | 20.48% → 47.01% (F3: 44.21%) | 33.45% → 76.78% (F3: 72.38%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=1868.21µs |
+| 15 (F3 #14) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4122.20 | 3366.74 | 3366.74 (1.22×) | **3366.74** | — | 33.49% → 41.00% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=75.55µs/次 |
+| 16 (F3 #16) | `prefill/Aux` | `UnionSparseGen` | Vector | 10.0 | 3862.26 | 2806.93 | 2806.93 (1.38×) | **2806.93** | — | 5.94% → 8.17% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=316.60µs/次 |
+
+</details>
+
+---
+
+<a id="case-4-128k-1-single-prefix-pure-p"></a>
+### 4. `128k-1-single-prefix-pure-p` · 128K 纯 P（~90% 单前缀缓存命中，输出 1 token）
+
+[查看本 Case 逐形状与完整榜外明细](calls/128k-1-single-prefix-pure-p.md)
+
+- **负载与极限成绩演进**：CC `50→32`, RR `2.07→2.79/s`；TTFT `4384.3 → 357.5 → 359.5 ms`；吞吐 `B0 252,946.0` → `F0-limit 272,034.4` → **`F3 365,077.3 TPS/卡`（+44.3% / 1.44×）**。
+- **Vector 算子变化汇总**：占 `Bcal` 总核耗时 **37.06%**；同负载单步总耗时 `112034.75 µs` (`Bcal`) → `91650.42 µs` (`V1.5`, **1.22×**) → `91650.42 µs` (`F0-limit`, **1.22×**)；最终 **`F3` 工况**下为 `92076.59 µs/步`（占 F3 总核耗时 **42.26%**）。
+- **单步总耗时与校准**：P 单次 forward（调度 chunk 含 MTP） `T_stage` 从 `317511.77 µs` (`Bcal`) → `232525.65 µs` (`F0-limit`, 1.37×) → **`235704.69 µs` (`F3`, 1.35×)**。校准 `Bcal` 相对实测 `B0`：TPS 误差 `+6.39%`，TTFT 误差 `-78.43%`。（注：纯 P 压测卡在临界饱和点 $\rho \approx 1$，微小步长偏差会被 $D/D/1$ 有限时域排队漂移放大，但单请求吞吐 TPS 误差仅数个百分点。）
+
+#### 1) 并发、KV 占用与 TTFT/TPOT 全档位演进
+
+| 档位 | 口径定位 | 发包率 RR (/s) | 客户端并发 CC | 在跑 / 排队 (active/wait) | KV 占用率 (总容量) | TTFT (ms) | TPOT (ms) | 吞吐 TPS/卡 | 相对 B0 | 状态/约束 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `B0` | 实测基线 | 2.073 | 50 | 2 / 1 | 3.40% (4.52M) | 4,384.30 | — | 252,946.04 | 0.00% | 实测基准 |
+| `Bcal` | 原负载校准基线 | 2.073 | 50 | 1.0 / 2 | 2.90% (4.52M) | 945.65 | — | 269,112.76 | +6.39% | unstable arrival |
+| `V1.5` | 原负载仅开 Vector 1.5× | 2.073 | 50 | 0.9 / 0 | 2.90% (4.52M) | 455.97 | — | 271,756.69 | +7.44% | 满足 SLO 与 KV 约束 |
+| `F0-limit` | 原负载全算子 95/85/1.5× | 2.073 | 50 | 0.7 / 0 | 2.90% (4.52M) | 357.49 | — | 272,034.43 | +7.55% | 满足 SLO 与 KV 约束 |
+| **`F3`** | **满压择优最终极限** | **2.785** | **32** | **1.0 / 1** | **2.90% (4.52M)** | **359.54** | **—** | **365,077.34** | **+44.33%** | **满足 SLO 与 KV 约束** |
+
+> 注：未校准裸仿真 `Braw`（`ModelRunner` 代表形状对照）吞吐为 `164,736.29` TPS/卡（详见 [service.csv](../data/service.csv)）。
+
+#### 2) 最终极限 `F3` vs 原负载 `Bcal / V1.5 / F0-limit` · Top16 算子 MFU / MBU 与瓶颈明细（按 `F3` 一次 forward 累计耗时排序）
+
+| F3 排名 (原排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **1** (#1) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 76787.60 | 76787.60 | 39046.83 (1.97×) | **39238.61** | 14.85% → 29.23% | 24.27% → 47.77% | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=3904.68µs |
+| **2** (#2) | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 39313.24 | 39313.24 | 22664.85 (1.73×) | **22780.75** | 7.26% → 12.60% | 46.11% → 80.04% | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=2266.49µs |
+| **3** (#3) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30345.88 | 22083.07 | 22083.07 (1.37×) | **22167.05** | — | 10.43% → 14.35% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=306.03µs/次 |
+| **4** (#5) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14206.65 | 14206.65 | 14206.65 (1.00×) | **14288.18** | 97.96% → 97.95% | 11.46% → 11.45% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **5** (#4) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 15823.94 | 15823.94 | 13021.73 (1.22×) | **13095.24** | 78.18% → 95.00% | 31.64% → 38.45% (F3: 38.34%) | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=325.54µs |
+| **6** (#6) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13385.85 | 9904.00 | 9904.00 (1.35×) | **9957.44** | — | 10.38% → 14.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=348.19µs/次 |
+| **7** (#7) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10331.29 | 10331.29 | 9816.49 (1.05×) | **9857.79** | 91.31% → 96.10% (F3: 96.24%) | 9.82% → 10.34% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=19.89µs |
+| **8** (#8) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9505.10 | 8623.03 | 8623.03 (1.10×) | **8668.40** | — | 56.26% → 62.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=33.08µs/次 |
+| **9** (#11) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7471.45 | 7009.65 | 7009.65 (1.07×) | **7042.82** | — | 36.34% → 38.76% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.63µs/次 |
+| **10** (#9) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8542.80 | 8542.80 | 6510.86 (1.31×) | **6547.62** | 72.40% → 95.00% | 46.58% → 61.12% (F3: 61.01%) | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=162.77µs |
+| **11** (#12) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 6844.11 | 5767.35 | 5767.35 (1.19×) | **5797.22** | — | 26.06% → 30.94% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=107.68µs/次 |
+| **12** (#14) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5434.34 | 5434.34 | 5434.34 (1.00×) | **5456.32** | 96.92% → 96.92% (F3: 97.08%) | 11.29% → 11.30% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| **13** (#13) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5465.30 | 4555.24 | 4555.24 (1.20×) | **4578.24** | — | 48.97% → 58.79% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=68.25µs/次 |
+| **14** (#15) | `draft1/QSA.Indexer` | `LightningIndexerV2` | Cube | 1.0 | 4436.06 | 4436.06 | 4132.30 (1.07×) | **4156.01** | 12.88% → 13.82% | 79.18% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=4132.30µs |
+| **15** (#10) | `draft1/QSA` | `GenericBlockSparseAttention` | Cube | 1.0 | 7716.09 | 7716.09 | 3755.71 (2.05×) | **3772.75** | 14.78% → 30.40% | 24.16% → 49.63% (F3: 49.68%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=3755.71µs |
+| **16** (#16) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4040.64 | 3306.45 | 3306.45 (1.22×) | **3321.69** | — | 33.25% → 40.67% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=73.42µs/次 |
+
+#### 3) 阶段总耗时对账（`T_stage = Top16 + Tail − O + G`）
+
+| 档位 | Top16 累计 µs | 榜外 Tail µs | 跨流重叠 O µs | 调度空泡 G µs | **阶段总耗时 T_stage µs** | 相对 Bcal 提速 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bcal` | 259650.34 | 42636.30 | 758.26 | 15983.39 | 317511.77 | 1.00× |
+| `V1.5` | 243840.79 | 38061.52 | 757.83 | 15983.39 | 297127.87 | 1.07× |
+| `F0-limit` | 179838.55 | 36964.92 | 261.22 | 15983.39 | 232525.65 | 1.37× |
+| **`F3`** | **180726.14** | **37141.95** | **262.69** | **18099.29** | **235704.69** | **1.35×** |
+
+<details><summary>展开查看：按原负载 Bcal 排序的 Top16 对照表（便于对照历史基线排名）</summary>
+
+| Bcal 排名 (F3 排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 (F3 #1) | `prefill/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 76787.60 | 76787.60 | 39046.83 (1.97×) | **39238.61** | 14.85% → 29.23% | 24.27% → 47.77% | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=3904.68µs |
+| 2 (F3 #2) | `prefill/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 39313.24 | 39313.24 | 22664.85 (1.73×) | **22780.75** | 7.26% → 12.60% | 46.11% → 80.04% | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=2266.49µs |
+| 3 (F3 #3) | `prefill/HC` | `TextGatedResidual` | Vector | 81.0 | 30345.88 | 22083.07 | 22083.07 (1.37×) | **22167.05** | — | 10.43% → 14.35% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=306.03µs/次 |
+| 4 (F3 #5) | `prefill/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 15823.94 | 15823.94 | 13021.73 (1.22×) | **13095.24** | 78.18% → 95.00% | 31.64% → 38.45% (F3: 38.34%) | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=325.54µs |
+| 5 (F3 #4) | `prefill/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 14206.65 | 14206.65 | 14206.65 (1.00×) | **14288.18** | 97.96% → 97.95% | 11.46% → 11.45% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 6 (F3 #6) | `prefill/GDN` | `ChunkGatedDeltaRuleFwd` | Vector | 30.0 | 13385.85 | 9904.00 | 9904.00 (1.35×) | **9957.44** | — | 10.38% → 14.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=348.19µs/次 |
+| 7 (F3 #7) | `prefill/GDN.projection` | `MatMulV3` | Cube | 60.0 | 10331.29 | 10331.29 | 9816.49 (1.05×) | **9857.79** | 91.31% → 96.10% (F3: 96.24%) | 9.82% → 10.34% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=19.89µs |
+| 8 (F3 #8) | `prefill/HC` | `_hc_combine_final_rowpair_kernel` | Vector | 80.0 | 9505.10 | 8623.03 | 8623.03 (1.10×) | **8668.40** | — | 56.26% → 62.03% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=33.08µs/次 |
+| 9 (F3 #10) | `prefill/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 8542.80 | 8542.80 | 6510.86 (1.31×) | **6547.62** | 72.40% → 95.00% | 46.58% → 61.12% (F3: 61.01%) | Cube 95% 算力受限（矩阵有效算力与裸峰算力主导）；t_c=162.77µs |
+| 10 (F3 #15) | `draft1/QSA` | `GenericBlockSparseAttention` | Cube | 1.0 | 7716.09 | 7716.09 | 3755.71 (2.05×) | **3772.75** | 14.78% → 30.40% | 24.16% → 49.63% (F3: 49.68%) | Vector 1.5× 提速上限受限（向量流水线 1.5× 主导）；v/1.5=3755.71µs |
+| 11 (F3 #9) | `prefill/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 7471.45 | 7009.65 | 7009.65 (1.07×) | **7042.82** | — | 36.34% → 38.76% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=34.63µs/次 |
+| 12 (F3 #11) | `prefill/GDN` | `CausalConv1d` | Vector | 30.0 | 6844.11 | 5767.35 | 5767.35 (1.19×) | **5797.22** | — | 26.06% → 30.94% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=107.68µs/次 |
+| 13 (F3 #13) | `prefill/Router.finalize` | `MoeFinalizeRoutingV2` | Vector | 40.0 | 5465.30 | 4555.24 | 4555.24 (1.20×) | **4578.24** | — | 48.97% → 58.79% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=68.25µs/次 |
+| 14 (F3 #12) | `prefill/QSA.projection` | `QuantBatchMatmulV3` | Cube | 20.0 | 5434.34 | 5434.34 | 5434.34 (1.00×) | **5456.32** | 96.92% → 96.92% (F3: 97.08%) | 11.29% → 11.30% | 实测已超 95% 算力目标（保留实测耗时，不反向拉慢） |
+| 15 (F3 #14) | `draft1/QSA.Indexer` | `LightningIndexerV2` | Cube | 1.0 | 4436.06 | 4436.06 | 4132.30 (1.07×) | **4156.01** | 12.88% → 13.82% | 79.18% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=4132.30µs |
+| 16 (F3 #16) | `prefill/GDN.norm` | `_layer_norm_fwd_1pass_kernel_npu` | Vector | 30.0 | 4040.64 | 3306.45 | 3306.45 (1.22×) | **3321.69** | — | 33.25% → 40.67% | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=73.42µs/次 |
+
+</details>
+
+---
+
+<a id="case-5-128k-1k-pure-d"></a>
+### 5. `128k-1k-pure-d` · 128K/1K 纯 D（Stable 窗口有效输出）
+
+[查看本 Case 逐形状与完整榜外明细](calls/128k-1k-pure-d.md)
+
+- **负载与极限成绩演进**：CC `46→30` (槽位 `35→30`, KV `99.6%→84.8%`)；TPOT `10.20 → 9.35 → 7.54 ms`；吞吐 `B0 3,818.8` → `F0-limit 4,748.6` → **`F3 5,778.3 TPS/卡`（+51.3% / 1.51×）**。
+- **Vector 算子变化汇总**：占 `Bcal` 总核耗时 **42.59%**；同负载单步总耗时 `11699.05 µs` (`Bcal`) → `10572.88 µs` (`V1.5`, **1.11×**) → `10572.88 µs` (`F0-limit`, **1.11×**)；最终 **`F3` 工况**下为 `9937.74 µs/步`（占 F3 总核耗时 **53.98%**）。
+- **单步总耗时与校准**：D 整步（verify + draft1 + draft2 + 异步提交） `T_stage` 从 `30555.58 µs` (`Bcal`) → `22632.13 µs` (`F0-limit`, 1.35×) → **`19178.01 µs` (`F3`, 1.59×)**。校准 `Bcal` 相对实测 `B0`：TPS 误差 `-7.18%`，TPOT 误差 `+22.49%`。
+
+#### 1) 并发、KV 占用与 TTFT/TPOT 全档位演进
+
+| 档位 | 口径定位 | 发包率 RR (/s) | 客户端并发 CC | 在跑 / 排队 (active/wait) | KV 占用率 (总容量) | TTFT (ms) | TPOT (ms) | 吞吐 TPS/卡 | 相对 B0 | 状态/约束 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `B0` | 实测基线 | 0.000 | 46 | 35 / 9 | 99.63% (4.68M) | 3,467.90 | 10.20 | 3,818.78 | 0.00% | 实测基准 |
+| `Bcal` | 原负载校准基线 | 0.000 | 46 | 31.3 / 11 | 98.90% (4.68M) | 3,931.69 | 12.49 | 3,544.57 | -7.18% | 满足 SLO 与 KV 约束 |
+| `V1.5` | 原负载仅开 Vector 1.5× | 0.000 | 46 | 31.3 / 11 | 98.90% (4.68M) | 3,773.08 | 12.06 | 3,666.47 | -3.99% | 满足 SLO 与 KV 约束 |
+| `F0-limit` | 原负载全算子 95/85/1.5× | 0.000 | 46 | 31.4 / 11 | 98.90% (4.68M) | 2,952.22 | 9.35 | 4,748.57 | +24.35% | 满足 SLO 与 KV 约束 |
+| **`F3`** | **满压择优最终极限** | **0.000** | **30** | **29.5 / 0** | **84.77% (4.68M)** | **19.25** | **7.54** | **5,778.25** | **+51.31%** | **满足 SLO 与 KV 约束** |
+
+> 注：未校准裸仿真 `Braw`（`ModelRunner` 代表形状对照）吞吐为 `372.72` TPS/卡（详见 [service.csv](../data/service.csv)）。
+
+#### 2) 最终极限 `F3` vs 原负载 `Bcal / V1.5 / F0-limit` · Top16 算子 MFU / MBU 与瓶颈明细（按 `F3` 一次 forward 累计耗时排序）
+
+| F3 排名 (原排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **1** (#2) | `verify/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 3059.43 | 3059.43 | 3088.47 (0.99×) | **3083.83** | 25.97% → 25.76% | 85.81% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=77.21µs |
+| **2** (#4) | `verify/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 2007.70 | 2007.70 | 1566.68 (1.28×) | **1561.52** | 19.78% → 25.35% (F3: 25.44%) | 66.33% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=39.17µs |
+| **3** (#3) | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 2286.62 | 1597.70 | 1597.70 (1.43×) | **1449.73** | — | 20.86% → 29.85% (F3: 29.60%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=68.89µs/次 |
+| **4** (#5) | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 1683.55 | 1683.55 | 1197.92 (1.41×) | **1046.42** | 2.38% → 3.35% | 60.48% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=119.79µs |
+| **5** (#9) | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 771.13 | 761.73 | 761.73 (1.01×) | **727.06** | — | 4.55% → 4.61% (F3: 4.22%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=0.70µs/次 |
+| **6** (#8) | `verify/HC` | `_hc_combine_final_norm_segmented_kernel` | Vector | 79.0 | 777.77 | 777.77 | 777.77 (1.00×) | **697.00** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=3.55µs/次 |
+| **7** (#6) | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 864.36 | 664.39 | 664.39 (1.30×) | **601.42** | — | 55.18% → 71.79% (F3: 71.36%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=199.96µs/次 |
+| **8** (#1) | `verify/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 3274.68 | 3274.68 | 601.02 (5.45×) | **525.01** | 1.22% → 6.65% | 15.60% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=60.10µs |
+| **9** (#11) | `verify/HC` | `_hc_gate_mix_kernel` | Vector | 81.0 | 536.34 | 536.34 | 536.34 (1.00×) | **512.99** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=2.31µs/次 |
+| **10** (#15) | `verify/HC` | `_hc_down_silu_inject_kernel` | Vector | 80.0 | 382.99 | 382.99 | 382.99 (1.00×) | **384.76** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=1.27µs/次 |
+| **11** (#13) | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 453.70 | 401.14 | 401.14 (1.13×) | **366.21** | — | 11.60% → 13.12% (F3: 12.94%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=5.26µs/次 |
+| **12** (#18) | `verify/PD` | `HixlBatchGet` | Vector | 4.0 (原3.7) | 312.85 | 312.85 | 312.85 (1.00×) | **311.03** | — | — | 无完整硬件字节/算力模型（保守冻结，不作无依据提速） |
+| **13** (#16) | `verify/Logits` | `MatMulV3` | Cube | 1.0 | 352.16 | 352.16 | 285.48 (1.23×) | **284.13** | 72.64% → 89.61% (F3: 79.55%) | 68.90% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=285.48µs |
+| **14** (#20) | `draft2/Logits` | `MatMulV3` | Cube | 1.0 | 307.06 | 307.06 | 276.79 (1.11×) | **276.36** | 34.24% → 37.99% (F3: 27.26%) | 76.62% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=276.79µs |
+| **15** (#19) | `draft1/Logits` | `MatMulV3` | Cube | 1.0 | 308.66 | 308.66 | 276.68 (1.12×) | **276.10** | 34.06% → 38.00% (F3: 27.29%) | 76.19% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=276.68µs |
+| **16** (#22) | `verify/Routed.activation` | `SwigluGroupQuant` | Vector | 40.0 | 263.46 | 240.04 | 240.04 (1.10×) | **238.09** | — | 10.25% → 11.25% (F3: 9.91%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=1.76µs/次 |
+
+#### 3) 阶段总耗时对账（`T_stage = Top16 + Tail − O + G`）
+
+| 档位 | Top16 累计 µs | 榜外 Tail µs | 跨流重叠 O µs | 调度空泡 G µs | **阶段总耗时 T_stage µs** | 相对 Bcal 提速 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bcal` | 18822.22 | 8643.89 | 386.50 | 3475.97 | 30555.58 | 1.00× |
+| `V1.5` | 17871.38 | 8468.55 | 379.24 | 3475.99 | 29436.69 | 1.04× |
+| `F0-limit` | 12967.98 | 6383.73 | 195.57 | 3475.99 | 22632.13 | 1.35× |
+| **`F3`** | **12341.67** | **6069.23** | **274.51** | **1041.62** | **19178.01** | **1.59×** |
+
+<details><summary>展开查看：按原负载 Bcal 排序的 Top16 对照表（便于对照历史基线排名）</summary>
+
+| Bcal 排名 (F3 排名) | 模块路径 | 具体算子名 (Kernel/Type) | 类别 | 次/步 | Bcal µs/步 | V1.5 µs/步 | F0-limit µs/步 (同负载提速) | **F3 最终 µs/步** | MFU% (Bcal → F0/F3) | MBU% (Bcal → F0/F3) | 主导限制项与物理瓶颈详解 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 (F3 #8) | `verify/QSA` | `GenericBlockSparseAttention` | Cube | 10.0 | 3274.68 | 3274.68 | 601.02 (5.45×) | **525.01** | 1.22% → 6.65% | 15.60% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=60.10µs |
+| 2 (F3 #1) | `verify/Routed.GMM1` | `GroupedMatmul` | CV 融合 | 40.0 | 3059.43 | 3059.43 | 3088.47 (0.99×) | **3083.83** | 25.97% → 25.76% | 85.81% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=77.21µs |
+| 3 (F3 #3) | `verify/GDN` | `gdn_recoverssm_verify_chunked_kernel` | Vector | 30.0 | 2286.62 | 1597.70 | 1597.70 (1.43×) | **1449.73** | — | 20.86% → 29.85% (F3: 29.60%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=68.89µs/次 |
+| 4 (F3 #2) | `verify/Routed.GMM2` | `GroupedMatmul` | CV 融合 | 40.0 | 2007.70 | 2007.70 | 1566.68 (1.28×) | **1561.52** | 19.78% → 25.35% (F3: 25.44%) | 66.33% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=39.17µs |
+| 5 (F3 #4) | `verify/QSA.Indexer` | `QuantLightningIndexerV2` | Cube | 10.0 | 1683.55 | 1683.55 | 1197.92 (1.41×) | **1046.42** | 2.38% → 3.35% | 60.48% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=119.79µs |
+| 6 (F3 #7) | `commit/GDN.state` | `gdn_recoverssm_state_commit_kernel` | Vector | 3.0 | 864.36 | 664.39 | 664.39 (1.30×) | **601.42** | — | 55.18% → 71.79% (F3: 71.36%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=199.96µs/次 |
+| 7 (F3 #30) | `verify/HC` | `MatMulV3.272` | Cube | 80.0 | 841.01 | 841.01 | 132.69 (6.34×) | **127.97** | 10.66% → 67.58% (F3: 61.91%) | 13.41% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=1.66µs |
+| 8 (F3 #6) | `verify/HC` | `_hc_combine_final_norm_segmented_kernel` | Vector | 79.0 | 777.77 | 777.77 | 777.77 (1.00×) | **697.00** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=3.55µs/次 |
+| 9 (F3 #5) | `verify/Router` | `MoeInitRoutingV3` | Vector | 40.0 | 771.13 | 761.73 | 761.73 (1.01×) | **727.06** | — | 4.55% → 4.61% (F3: 4.22%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=0.70µs/次 |
+| 10 (F3 #25) | `verify/GDN.projection` | `MatMulV3` | Cube | 60.0 | 644.66 | 644.66 | 150.39 (4.29×) | **148.67** | 19.94% → 85.49% (F3: 76.41%) | 19.83% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=2.51µs |
+| 11 (F3 #9) | `verify/HC` | `_hc_gate_mix_kernel` | Vector | 81.0 | 536.34 | 536.34 | 536.34 (1.00×) | **512.99** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=2.31µs/次 |
+| 12 (F3 #31) | `verify/HC` | `MatMulV3.8192` | Cube | 81.0 | 476.90 | 476.90 | 128.60 (3.71×) | **123.83** | 17.92% → 66.45% (F3: 60.97%) | 22.92% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=1.59µs |
+| 13 (F3 #11) | `verify/GDN` | `CausalConv1d` | Vector | 30.0 | 453.70 | 401.14 | 401.14 (1.13×) | **366.21** | — | 11.60% → 13.12% (F3: 12.94%) | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=5.26µs/次 |
+| 14 (F3 #17) | `verify/GDN.projection` | `QuantBatchMatmulV3` | Cube | 30.0 | 409.21 | 409.21 | 230.33 (1.78×) | **227.54** | 46.35% → 82.35% (F3: 73.65%) | 47.84% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=7.68µs |
+| 15 (F3 #10) | `verify/HC` | `_hc_down_silu_inject_kernel` | Vector | 80.0 | 382.99 | 382.99 | 382.99 (1.00×) | **384.76** | — | — | 未拆出固定开销残余受限（已识别 Vector 按 1.5× 缩短，其余固定/启动开销保留）；可缩短Vector=1.27µs/次 |
+| 16 (F3 #13) | `verify/Logits` | `MatMulV3` | Cube | 1.0 | 352.16 | 352.16 | 285.48 (1.23×) | **284.13** | 72.64% → 89.61% (F3: 79.55%) | 68.90% → 85.00% | HBM 85% 带宽受限（外存读写字节下界主导）；t_m=285.48µs |
+
+</details>
+
+---
